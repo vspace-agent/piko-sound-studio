@@ -2,16 +2,21 @@ const API = "https://audioeditcloud.vercel.app";
 const ROOT = "https://raw.githubusercontent.com/asopozala-prog/mushroom-audio-narrative-library-";
 const DAYS = "monday tuesday wednesday thursday friday saturday sunday".split(" ");
 const $ = id => document.getElementById(id);
-const catalogs = new Map();
+let batches = [];
+const batchSelect = $("library-story");
+const themeSearch = $("theme-search");
+const themeSearchStatus = $("theme-search-status");
 let source = null, selectedVoice = null, recorder = null, stream = null;
 let sourceUrl = null, resultUrl = null, timer = null, busy = false;
+
+const waveform = new WaveformEditor(updateButtons);
 
 function message(text, error = false) {
   $("status").textContent = text;
   $("status").classList.toggle("error", error);
 }
 function updateButtons() {
-  $("transform-btn").disabled = !source || !selectedVoice || !!recorder || busy;
+  $("transform-btn").disabled = !source || !waveform.selection || !selectedVoice || !!recorder || busy;
   $("record-btn").disabled = !!recorder || busy;
   $("file-input").disabled = !!recorder || busy;
 }
@@ -22,6 +27,7 @@ function setSource(next) {
   $("original-player").src = sourceUrl || next.url;
   $("original-player").hidden = false;
   $("source-label").textContent = next.name;
+  waveform.load(next);
   updateButtons();
 }
 function options(id, items, placeholder) {
@@ -34,49 +40,106 @@ function selected(id, items) {
   const value = $(id).value;
   return value === "" ? null : items[Number(value)];
 }
-async function loadCatalogs() {
-  const results = await Promise.allSettled(DAYS.map(async day => {
-    const response = await fetch(ROOT + day + "/main/audio_narrative_catalog.json");
-    if (!response.ok) throw Error(day + ": HTTP " + response.status);
-    const data = await response.json();
-    if (!Array.isArray(data.stories)) throw Error(day + ": invalid catalog");
-    catalogs.set(day, data.stories);
-  }));
-  const failures = DAYS.filter((day, i) => results[i].status === "rejected");
-  $("library-day").replaceChildren(new Option("Choose weekday", ""));
-  DAYS.filter(day => catalogs.has(day)).forEach(day =>
-    $("library-day").add(new Option(day[0].toUpperCase() + day.slice(1), day)));
-  $("library-status").textContent = failures.length
-    ? "Unavailable catalogs: " + failures.join(", ")
-    : "All seven weekday catalogs available.";
+function themeKey(batch) {
+  return batch.theme || `untitled:${batch.id}`;
 }
-function stories() { return catalogs.get($("library-day").value) || []; }
-function scenes() { return selected("library-story", stories())?.scenes || []; }
-function recordings() { return selected("library-scene", scenes())?.recordings || []; }
-$("library-day").onchange = () => {
-  options("library-story", stories().map(s => s.title || s.id), "Choose story");
-  options("library-scene", [], "Choose scene");
+
+function renderThemeOptions(query = "") {
+  const previous = batchSelect.value;
+  const keywords = query.toLowerCase().trim().split(/\\s+/).filter(Boolean);
+  const themes = new Map();
+
+  for (const batch of batches) {
+    const key = themeKey(batch);
+    if (!themes.has(key)) themes.set(key, batch);
+  }
+
+  batchSelect.replaceChildren(new Option("Choose a story theme", ""));
+  let matches = 0;
+
+  for (const [key, batch] of [...themes.entries()].sort(
+    (a, b) => a[0].localeCompare(b[0])
+  )) {
+    const name = batch.theme
+      ? batch.theme.replaceAll("_", " ")
+      : `Untitled batch · ${batch.id.replace("studio_batch_", "").slice(0, 8)}`;
+
+    const searchable = `${name} ${key}`.toLowerCase();
+    if (!keywords.every(word => searchable.includes(word))) continue;
+
+    batchSelect.add(new Option(name, key));
+    matches += 1;
+  }
+
+  batchSelect.disabled = matches === 0;
+  themeSearchStatus.textContent = `${matches} of ${themes.size} themes`;
+  if ([...batchSelect.options].some(option => option.value === previous)) {
+    batchSelect.value = previous;
+  } else {
+    batchSelect.value = "";
+  }
+}
+
+themeSearch.addEventListener("input", () => {
+  const previous = batchSelect.value;
+  renderThemeOptions(themeSearch.value);
+
+  if (batchSelect.value !== previous) {
+    batchSelect.dispatchEvent(new Event("change"));
+  }
+});
+
+
+async function loadCatalogs() {
+  try {
+    const response = await fetch(API + "/api/audio/batches");
+    if (!response.ok) throw Error("Collection unavailable: HTTP " + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data.batches)) throw Error("Invalid collection response.");
+    batches = data.batches;
+    renderThemeOptions(themeSearch.value);
+    $("library-status").textContent =
+      `${batches.length} batches · ${batches.reduce((n, b) => n + b.recording_count, 0)} recordings`;
+  } catch (e) {
+    $("library-status").textContent = e.message;
+  }
+}
+function matchingBatches() {
+  return batches.filter(b => themeKey(b) === batchSelect.value);
+}
+function scenes() {
+  return selected("library-batch", matchingBatches())?.tracks || [];
+}
+function recordings() {
+  return selected("library-scene", scenes())?.recordings || [];
+}
+batchSelect.onchange = () => {
+  options("library-batch", matchingBatches().map(b =>
+    `${b.route === "turbo" ? "Turbo" : "SFT+LM"} · ${b.id} · ${b.recording_count} recordings`
+  ), "Choose collection batch");
+  options("library-scene", [], "Choose track");
   options("library-recording", [], "Choose recording");
 };
-$("library-story").onchange = () => {
-  options("library-scene", scenes().map(s => s.title || s.id), "Choose scene");
+$("library-batch").onchange = () => {
+  options("library-scene", scenes().map(t => t.name.replaceAll("_", " ")), "Choose track");
   options("library-recording", [], "Choose recording");
 };
 $("library-scene").onchange = () => {
   options("library-recording", recordings().map((r, i) =>
-    `${i + 1} · ${r.model || "Recording"} · ${r.timestamp || r.id}`), "Choose recording");
+    `${i + 1} · ${r.path.split("/").pop()}`), "Choose recording");
 };
 $("library-recording").onchange = () => {
   const r = selected("library-recording", recordings());
   if (!r) return;
-  const url = r.audio?.url;
-  const prefix = ROOT + $("library-day").value + "/main/";
-  if (typeof url !== "string" || !url.startsWith(prefix) || !url.endsWith(".flac")) {
+  const url = r.url;
+  if (typeof url !== "string" ||
+      !DAYS.some(day => url.startsWith(ROOT + day + "/main/")) ||
+      !url.endsWith(".flac")) {
     message("Invalid library audio URL.", true);
     return;
   }
-  setSource({url, name: r.filename || r.id});
-  message("Library recording selected. Choose a character voice.");
+  setSource({url, name: r.path.split("/").pop()});
+  message("Collection recording selected.");
 };
 async function microphones() {
   if (!navigator.mediaDevices) return;
@@ -177,7 +240,15 @@ $("transform-btn").onclick = async () => {
   const voice = selectedVoice;
   const format = $("output-format").value;
   const input = source;
-  const params = new URLSearchParams({voice, format});
+  const trim = waveform.selection;
+  if (!trim || trim.end - trim.start > 180) {
+    busy = false;
+    updateButtons();
+    message("Select an audio region of up to 180 seconds.", true);
+    return;
+  }
+  waveform.stop();
+  const params = new URLSearchParams({voice, format, start: trim.start, end: trim.end});
   if (input.url) params.set("library", input.url);
   $("transform-btn").textContent = "Transforming…";
   message("Processing audio in the Vercel playground…");
@@ -198,7 +269,7 @@ $("transform-btn").onclick = async () => {
     $("result-player").src = resultUrl;
     $("result-name").textContent = `Voice: ${voice}`;
     $("download-link").href = resultUrl;
-    $("download-link").download = `${voice}_${Date.now()}.${format}`;
+    $("download-link").download = `${input.name.replace(/\.[^.]+$/, "")}__${voice}.${format}`;
     $("result-empty").hidden = true;
     $("result-ready").hidden = false;
     message("Transformation ready. Listen or save your audio.");

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piko 🐦 Sound Studio · Audio Edit</title>
   <link rel="stylesheet" href="style.css">
+  <script src="waveform.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -20,7 +21,7 @@
         <span class="step">01</span>
         <div>
           <h2 id="record-heading">Your recording</h2>
-          <p>Choose your audio source — using your browser's microphone, an audio file or the weekday library.</p>
+          <p>Choose your audio source — using your browser's microphone, an audio file or the audio collection.</p>
         </div>
       </div>
 
@@ -41,19 +42,39 @@
           </label>
         </div>
         <div class="library-controls">
-          <h3>Weekday audio library</h3>
-          <label for="library-day">Weekday</label>
-          <select id="library-day"><option value="">Choose weekday</option></select>
-          <label for="library-story">Story</label>
-          <select id="library-story" disabled></select>
-          <label for="library-scene">Scene</label>
-          <select id="library-scene" disabled></select>
-          <label for="library-recording">Recording</label>
-          <select id="library-recording" disabled></select>
-          <p id="library-status" class="file-label">Loading library catalogs…</p>
+          <h3>Audio collection</h3>
+        <label for="theme-search">Story theme</label>
+        <input id="theme-search" type="search" placeholder="Search story themes">
+        <p id="theme-search-status" class="file-label"></p>
+        <select id="library-story" disabled><option value="">Choose a story theme</option></select>
+        <label for="library-batch">Collection batch</label>
+        <select id="library-batch" disabled></select>
+        <label for="library-scene">Track</label>
+        <select id="library-scene" disabled></select>
+        <label for="library-recording">Recording</label>
+        <select id="library-recording" disabled></select>
+        <p id="library-status" class="file-label">Loading library catalogs…</p>
         </div>
         <audio id="original-player" controls hidden></audio>
         <p id="source-label" class="file-label">No recording selected yet.</p>
+      <div id="wave-editor" hidden>
+        <h3>Trim audio</h3>
+        <div id="wave-track">
+          <canvas id="wave-canvas" width="1000" height="160" aria-label="Audio waveform"></canvas>
+          <div id="wave-region"></div>
+          <button id="wave-start" class="wave-handle" aria-label="Trim start" type="button"></button>
+          <button id="wave-end" class="wave-handle" aria-label="Trim end" type="button"></button>
+        </div>
+        <div class="trim-fields">
+          <label>Start (seconds)<input id="trim-start" type="number" min="0" step="0.01"></label>
+          <label>End (seconds)<input id="trim-end" type="number" min="0" step="0.01"></label>
+        </div>
+        <div class="actions">
+          <button id="trim-play" type="button">▶ Preview selection</button>
+          <button id="trim-reset" type="button">Reset trim</button>
+        </div>
+        <p id="trim-status" class="file-label"></p>
+      </div>
       </div>
     </section>
 
@@ -96,7 +117,7 @@
     </section>
 
     <p id="status" class="status" role="status" aria-live="polite"></p>
-    <footer>Piko 🐦 Sound Studio · Audio Edit v0.1 · Experimental</footer>
+    <footer>Piko 🐦 Sound Studio · Audio Edit v0.2 · Experimental</footer>
   </main>
 </body>
 </html>

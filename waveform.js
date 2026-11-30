@@ -1,0 +1,150 @@
+
+class WaveformEditor {
+  constructor(onChange) {
+    this.onChange = onChange;
+    this.el = id => document.getElementById(id);
+    this.version = 0;
+    this.buffer = null;
+    this.context = null;
+    this.player = null;
+    this.start = 0;
+    this.end = 0;
+    for (const edge of ["start", "end"]) {
+      const handle = this.el("wave-" + edge);
+      handle.addEventListener("pointerdown", e => {
+        if (!this.buffer) return;
+        handle.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      handle.addEventListener("pointermove", e => {
+        if (!handle.hasPointerCapture(e.pointerId) || !this.buffer) return;
+        const rect = this.el("wave-track").getBoundingClientRect();
+        this.setBoundary(edge, (e.clientX - rect.left) / rect.width * this.buffer.duration);
+      });
+      this.el("trim-" + edge).addEventListener("change", e =>
+        this.setBoundary(edge, Number(e.target.value)));
+      handle.addEventListener("keydown", e => {
+        if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+        e.preventDefault();
+        this.setBoundary(edge, this[edge] + (e.key === "ArrowRight" ? 0.1 : -0.1));
+      });
+    }
+    this.el("trim-reset").onclick = () => {
+      if (!this.buffer) return;
+      this.stop();
+      this.start = 0;
+      this.end = this.buffer.duration;
+      this.render();
+    };
+    this.el("trim-play").onclick = () => this.preview().catch(e =>
+      this.el("trim-status").textContent = e.message);
+  }
+  async load(source) {
+    const version = ++this.version;
+    this.stop();
+    this.buffer = null;
+    this.el("wave-editor").hidden = false;
+    this.el("trim-status").textContent = "Decoding waveform…";
+    this.el("trim-play").disabled = true;
+    this.el("trim-reset").disabled = true;
+    const canvas = this.el("wave-canvas");
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    this.onChange();
+    try {
+      let blob = source.file;
+      if (!blob) {
+        const response = await fetch(source.url);
+        if (!response.ok) throw Error("Audio retrieval failed.");
+        blob = await response.blob();
+      }
+      if (blob.size > 25000000) throw Error("Audio exceeds 25 MB.");
+      this.context ||= new AudioContext();
+      const buffer = await this.context.decodeAudioData(await blob.arrayBuffer());
+      if (version !== this.version) return;
+      if (buffer.duration < 0.05) throw Error("Audio is too short.");
+      this.buffer = buffer;
+      this.start = 0;
+      this.end = buffer.duration;
+      this.draw();
+      this.el("trim-reset").disabled = false;
+      this.render();
+    } catch (e) {
+      if (version !== this.version) return;
+      this.el("trim-status").textContent = "Waveform unavailable: " + e.message;
+      this.onChange();
+    }
+  }
+  draw() {
+    const canvas = this.el("wave-canvas");
+    const ctx = canvas.getContext("2d");
+    const {width: w, height: h} = canvas;
+    const channels = Array.from({length: this.buffer.numberOfChannels},
+      (_, i) => this.buffer.getChannelData(i));
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = "#397b77";
+    ctx.beginPath();
+    for (let x = 0; x < w; x++) {
+      const a = Math.floor(x * this.buffer.length / w);
+      const b = Math.max(a + 1, Math.floor((x + 1) * this.buffer.length / w));
+      let low = 0, high = 0;
+      for (const data of channels) {
+        for (let i = a; i < Math.min(b, data.length); i++) {
+          low = Math.min(low, data[i]);
+          high = Math.max(high, data[i]);
+        }
+      }
+      ctx.moveTo(x, h / 2 - high * h / 2);
+      ctx.lineTo(x, h / 2 - low * h / 2);
+    }
+    ctx.stroke();
+  }
+  setBoundary(edge, value) {
+    if (!this.buffer || !Number.isFinite(value)) return;
+    this.stop();
+    if (edge === "start") this.start = Math.max(0, Math.min(value, this.end - 0.05));
+    else this.end = Math.min(this.buffer.duration, Math.max(value, this.start + 0.05));
+    this.render();
+  }
+  render() {
+    const duration = this.buffer.duration;
+    const left = this.start / duration * 100;
+    const right = this.end / duration * 100;
+    this.el("wave-start").style.left = left + "%";
+    this.el("wave-end").style.left = right + "%";
+    this.el("wave-region").style.left = left + "%";
+    this.el("wave-region").style.width = (right - left) + "%";
+    this.el("trim-start").value = this.start.toFixed(3);
+    this.el("trim-end").value = this.end.toFixed(3);
+    this.el("trim-start").max = duration;
+    this.el("trim-end").max = duration;
+    this.el("trim-play").disabled = false;
+    this.el("trim-status").textContent =
+      `${(this.end - this.start).toFixed(2)} s selected / ${duration.toFixed(2)} s`;
+    this.onChange();
+  }
+  get selection() {
+    return this.buffer ? {start: this.start, end: this.end} : null;
+  }
+  stop() {
+    if (this.player) {
+      try { this.player.stop(); } catch {}
+      this.player = null;
+    }
+    this.el("trim-play").textContent = "▶ Preview selection";
+  }
+  async preview() {
+    if (this.player) return this.stop();
+    if (!this.buffer) return;
+    await this.context.resume();
+    this.el("original-player").pause();
+    const player = this.context.createBufferSource();
+    player.buffer = this.buffer;
+    player.connect(this.context.destination);
+    this.player = player;
+    player.onended = () => {
+      if (this.player === player) this.stop();
+    };
+    player.start(0, this.start, this.end - this.start);
+    this.el("trim-play").textContent = "■ Stop preview";
+  }
+}
