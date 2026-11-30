@@ -14,9 +14,15 @@
       <span class="eyebrow">MUSHROOM HOUSE 🍄 STUDIO</span>
       <h1>Piko 🐦 Sound Studio<span class="period">.</span></h1>
       <p>Audio Edit · Record a little voice. Give it another character.</p>
+      <details id="device-menu" class="device-menu" hidden>
+        <summary><span class="device-dot"></span> Device paired</summary>
+        <div class="device-menu-content">
+          <button id="unpair-btn" type="button" hidden>Disconnect device</button>
+        </div>
+      </details>
     </header>
 
-    <section class="panel pairing-panel" aria-label="Piko device pairing">
+    <section id="pairing-panel" class="panel pairing-panel" aria-label="Piko device pairing" hidden>
       <h3>Device pairing</h3>
       <p id="pair-status" class="file-label" role="status">Checking device…</p>
       <div class="actions">
@@ -24,7 +30,6 @@
                autocomplete="off" placeholder="Pairing code"
                aria-label="Pairing code">
         <button id="pair-btn" type="button">Pair device</button>
-        <button id="unpair-btn" type="button" hidden>Disconnect device</button>
       </div>
       <p class="file-label">Pairing enables saving audio to Piko's public library.</p>
     </section>

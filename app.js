@@ -294,6 +294,9 @@ $("transform-btn").onclick = async () => {
 };
 function renderPairing(text) {
   $("pair-status").textContent = text;
+  $("pairing-panel").hidden = paired || (pairingBusy && !!deviceToken);
+  $("device-menu").hidden = !paired;
+  if (!paired) $("device-menu").open = false;
   $("pair-code").hidden = paired;
   $("pair-btn").hidden = paired;
   $("unpair-btn").hidden = !paired;
@@ -329,8 +332,9 @@ async function checkPairing() {
     renderPairing(e.message);
   } finally {
     pairingBusy = false;
+    renderPairing($("pair-status").textContent);
     $("pair-btn").disabled = false;
-    $("unpair-btn").disabled = false;
+    $("unpair-btn").disabled = saving;
     updateButtons();
   }
 }
@@ -361,8 +365,9 @@ $("pair-btn").onclick = async () => {
     renderPairing(e.message);
   } finally {
     pairingBusy = false;
+    renderPairing($("pair-status").textContent);
     $("pair-btn").disabled = false;
-    $("unpair-btn").disabled = false;
+    $("unpair-btn").disabled = saving;
     updateButtons();
   }
 };
