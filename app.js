@@ -9,6 +9,11 @@ const themeSearchStatus = $("theme-search-status");
 let source = null, selectedVoice = null, recorder = null, stream = null;
 let sourceUrl = null, resultUrl = null, timer = null, busy = false;
 
+let resultBlob = null;
+let resultFilename = "";
+let deviceToken = localStorage.getItem("piko-device-token") || "";
+let paired = false, pairingBusy = false, saving = false;
+
 const waveform = new WaveformEditor(updateButtons);
 
 function message(text, error = false) {
@@ -19,11 +24,14 @@ function updateButtons() {
   $("transform-btn").disabled = !source || !waveform.selection || !selectedVoice || !!recorder || busy;
   $("record-btn").disabled = !!recorder || busy;
   $("file-input").disabled = !!recorder || busy;
+  $("save-original").disabled = !paired || !source?.file || !!recorder || busy || saving;
+  $("save-processed").disabled = !paired || !resultBlob || busy || saving;
 }
 function setSource(next) {
   if (sourceUrl) URL.revokeObjectURL(sourceUrl);
   sourceUrl = next.file ? URL.createObjectURL(next.file) : null;
   source = next;
+  $("original-save-status").textContent = "";
   $("original-player").src = sourceUrl || next.url;
   $("original-player").hidden = false;
   $("source-label").textContent = next.name;
@@ -264,12 +272,15 @@ $("transform-btn").onclick = async () => {
       throw Error(detail);
     }
     const blob = await response.blob();
+    resultBlob = blob;
+    $("processed-save-status").textContent = "";
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = URL.createObjectURL(blob);
     $("result-player").src = resultUrl;
     $("result-name").textContent = `Voice: ${voice}`;
     $("download-link").href = resultUrl;
     $("download-link").download = `${input.name.replace(/\.[^.]+$/, "")}__${voice}.${format}`;
+    resultFilename = $("download-link").download;
     $("result-empty").hidden = true;
     $("result-ready").hidden = false;
     message("Transformation ready. Listen or save your audio.");
@@ -281,6 +292,140 @@ $("transform-btn").onclick = async () => {
     updateButtons();
   }
 };
+function renderPairing(text) {
+  $("pair-status").textContent = text;
+  $("pair-code").hidden = paired;
+  $("pair-btn").hidden = paired;
+  $("unpair-btn").hidden = !paired;
+  $("pair-btn").disabled = pairingBusy;
+  $("unpair-btn").disabled = pairingBusy || saving;
+  updateButtons();
+}
+
+async function checkPairing() {
+  if (!deviceToken) {
+    paired = false;
+    renderPairing("Not paired. Processing and local downloads remain available.");
+    return;
+  }
+  pairingBusy = true;
+  renderPairing("Checking device…");
+  try {
+    const response = await fetch(API + "/api/device/status", {
+      headers: {Authorization: "Bearer " + deviceToken}
+    });
+    if (response.status === 401) {
+      localStorage.removeItem("piko-device-token");
+      deviceToken = "";
+      paired = false;
+    } else if (response.ok) {
+      paired = (await response.json()).paired === true;
+    } else {
+      throw Error("Pairing service temporarily unavailable.");
+    }
+    renderPairing(paired ? "Device paired." : "Pair this device to save audio.");
+  } catch (e) {
+    paired = false;
+    renderPairing(e.message);
+  } finally {
+    pairingBusy = false;
+    $("pair-btn").disabled = false;
+    $("unpair-btn").disabled = false;
+    updateButtons();
+  }
+}
+
+$("pair-btn").onclick = async () => {
+  if (pairingBusy) return;
+  const code = $("pair-code").value.trim().toUpperCase();
+  if (!/^[A-Z2-9]{8}$/.test(code)) {
+    renderPairing("Enter a valid eight-character pairing code.");
+    return;
+  }
+  pairingBusy = true;
+  renderPairing("Pairing device…");
+  try {
+    const response = await fetch(API + "/api/device/pair", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({code})
+    });
+    const data = await response.json();
+    if (!response.ok || !data.token) throw Error(data.error || "Pairing failed.");
+    deviceToken = data.token;
+    localStorage.setItem("piko-device-token", deviceToken);
+    $("pair-code").value = "";
+    paired = true;
+    renderPairing("Device paired.");
+  } catch (e) {
+    renderPairing(e.message);
+  } finally {
+    pairingBusy = false;
+    $("pair-btn").disabled = false;
+    $("unpair-btn").disabled = false;
+    updateButtons();
+  }
+};
+
+$("unpair-btn").onclick = () => {
+  localStorage.removeItem("piko-device-token");
+  deviceToken = "";
+  paired = false;
+  renderPairing("Disconnected on this browser.");
+};
+
+async function saveToLibrary(blob, filename, folder, statusId) {
+  if (!paired || !blob || saving) return;
+  const status = $(statusId);
+  if (blob.size > 4000000) {
+    status.textContent = "Audio exceeds the 4 MB upload limit.";
+    return;
+  }
+  if (!window.confirm("Publish this audio and its filename to Piko's public GitHub library? Anyone can access it.")) return;
+
+  saving = true;
+  updateButtons();
+  $("unpair-btn").disabled = true;
+  status.textContent = "Saving to public library…";
+  try {
+    const params = new URLSearchParams({folder, filename});
+    const response = await fetch(API + "/api/storage/save?" + params, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + deviceToken,
+        "Content-Type": "application/octet-stream"
+      },
+      body: blob
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 401) await checkPairing();
+      throw Error(data.error || "Save failed.");
+    }
+    status.replaceChildren(document.createTextNode("Saved: "));
+    const link = document.createElement("a");
+    link.href = data.url;
+    link.textContent = data.filename;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    status.append(link);
+  } catch (e) {
+    status.textContent = e.message;
+  } finally {
+    saving = false;
+    $("unpair-btn").disabled = false;
+    updateButtons();
+  }
+}
+
+$("save-original").onclick = () => {
+  if (source?.file) saveToLibrary(source.file, source.name, "uploads", "original-save-status");
+};
+$("save-processed").onclick = () => {
+  saveToLibrary(resultBlob, resultFilename, "processed", "processed-save-status");
+};
+
+checkPairing();
 microphones().catch(() => {});
 loadCatalogs();
 loadVoices();

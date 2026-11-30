@@ -72,3 +72,11 @@ footer { font-size: 11px; color: #9ba49b; text-align: center; margin-top: 26px; 
 .wave-handle { position: absolute; top: 0; height: 100%; width: 16px; min-width: 0; padding: 0; transform: translateX(-50%); background: #397b77; border: 2px solid white; border-radius: 5px; cursor: ew-resize; touch-action: none; }
 .trim-fields { display: flex; flex-wrap: wrap; gap: 16px; }
 .trim-fields input { display: block; width: 130px; max-width: 100%; padding: 8px; }
+
+/* Piko device pairing and public audio storage */
+[hidden] { display: none !important; }
+.pairing-panel h3 { margin-top: 0; }
+.pairing-panel .actions { margin-top: 12px; flex-wrap: wrap; }
+#pair-code { max-width: 180px; padding: 11px; border: 1px solid #d9ded4; border-radius: 9px; font: inherit; text-transform: uppercase; }
+#save-original, #save-processed { margin-top: 12px; }
+#original-save-status a, #processed-save-status a { color: #3d5546; overflow-wrap: anywhere; }

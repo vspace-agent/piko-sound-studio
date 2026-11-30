@@ -16,6 +16,19 @@
       <p>Audio Edit · Record a little voice. Give it another character.</p>
     </header>
 
+    <section class="panel pairing-panel" aria-label="Piko device pairing">
+      <h3>Device pairing</h3>
+      <p id="pair-status" class="file-label" role="status">Checking device…</p>
+      <div class="actions">
+        <input id="pair-code" type="text" maxlength="8"
+               autocomplete="off" placeholder="Pairing code"
+               aria-label="Pairing code">
+        <button id="pair-btn" type="button">Pair device</button>
+        <button id="unpair-btn" type="button" hidden>Disconnect device</button>
+      </div>
+      <p class="file-label">Pairing enables saving audio to Piko's public library.</p>
+    </section>
+
     <section class="panel" aria-labelledby="record-heading">
       <div class="section-heading">
         <span class="step">01</span>
@@ -57,6 +70,8 @@
         </div>
         <audio id="original-player" controls hidden></audio>
         <p id="source-label" class="file-label">No recording selected yet.</p>
+        <button id="save-original" type="button" disabled>Upload original to public library</button>
+        <p id="original-save-status" class="file-label" role="status"></p>
       <div id="wave-editor" hidden>
         <h3>Trim audio</h3>
         <div id="wave-track">
@@ -112,7 +127,9 @@
       <div id="result-ready" hidden>
         <p id="result-name" class="result-name"></p>
         <audio id="result-player" controls></audio>
-        <a id="download-link" class="download" download>↓ Save transformed audio</a>
+        <a id="download-link" class="download" download>↓ Download to device</a>
+        <button id="save-processed" type="button" disabled>Save to public library</button>
+        <p id="processed-save-status" class="file-label" role="status"></p>
       </div>
     </section>
 
