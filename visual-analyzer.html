@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piko 🐦 Visual Analyzer</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:#e4edf2}
+main{max-width:1240px;margin:auto;padding:28px 24px 60px}
+h1{font-size:25px;font-weight:550;margin:0 0 6px}
+h2{font-size:17px;font-weight:550;margin:0 0 15px}
+p{line-height:1.6;color:#afbfca}
+.card{background:#18232c;border:1px solid #31434e;border-radius:12px;padding:22px;margin-top:22px}
+.fields{display:grid;grid-template-columns:minmax(200px,1fr) 130px 130px auto;gap:14px;align-items:end}
+label{display:block;color:#c5d3dc;font-size:13px}
+select,input,button{font:inherit;border-radius:7px;padding:11px;margin-top:7px}
+select,input{width:100%;background:#0f1921;border:1px solid #465c69;color:#edf5f9}
+button{border:0;background:#a9d3c2;color:#10231d;font-weight:650;cursor:pointer;padding:12px 22px}
+button:disabled{opacity:.5;cursor:wait}
+#status{min-height:22px;font-size:13px;color:#b7c9d3;margin-top:13px}
+audio{width:100%;margin:5px 0 12px}
+#readout{background:#101a22;border:1px solid #354954;border-radius:7px;padding:12px 15px;min-height:48px;font-variant-numeric:tabular-nums;margin:10px 0 16px}
+#chartLayout{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px}
+#yaxis{position:relative;height:410px;color:#c3d1d9;font-size:12px}
+#yaxis span{position:absolute;right:7px;transform:translateY(-50%)}
+#plot{position:relative;height:410px;border:1px solid #50606b;overflow:hidden;cursor:crosshair;background:#05090c}
+#map{display:block;width:100%;height:100%;image-rendering:auto}
+#cursor{position:absolute;top:0;bottom:0;width:2px;background:#e8bd7b;pointer-events:none;display:none}
+#marker{position:absolute;width:9px;height:9px;border:1px solid #ffcc85;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;display:none}
+#xaxis{display:flex;justify-content:space-between;margin:9px 0 0 88px;color:#c3d1d9;font-size:12px}
+.axisTitle{text-align:center;color:#b5c6d0;font-size:12px;margin:9px 0}
+#scale{display:flex;align-items:center;gap:12px;color:#b5c6d0;font-size:12px;margin:17px 0}
+#gradient{width:180px;height:12px;background:linear-gradient(to right,#000,#fff);border:1px solid #61707a}
+.explain{border-top:1px solid #344651;margin-top:18px;padding-top:12px}
+.explain strong{color:#e6f0f5}
+small{color:#a9bbc6}
+[hidden]{display:none!important}
+@media(max-width:750px){.fields{grid-template-columns:1fr 1fr}.fileField{grid-column:1/-1}button{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main><p><a href="index.html">← Piko 🐦 Sound Studio</a></p>
+<h1>🍄 Mushroom House Music Lab</h1>
+<p>Explore how musical sound changes over time — and inspect the measurements behind the picture.</p>
+
+<section class="card">
+<h2>1 · Choose music</h2>
+<div class="fields">
+<label class="fileField">Audio file
+<select id="file"><option value="">Loading Piko collection…</option></select></label>
+<label>Or choose local audio
+<input id="localFile" type="file" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm">
+</label>
+<p>Local uploads: up to 4 MB. Analysis interval: up to 20 minutes.</p>
+<label>Start (seconds)<input id="start" type="number" min="0" step=".1" value="0"></label>
+<label>End (seconds)<input id="end" type="number" min=".1" step=".1" value="30"></label>
+<button id="analyze">Analyze</button>
+</div>
+<div id="duration" style="margin-top:12px;color:#a9d3c2;font-size:14px" aria-live="polite">Total duration: —</div>
+<div id="status" role="status">Choose a recording and an interval of up to 1200 seconds (20 minutes).</div>
+</section>
+
+<section class="card" id="results" hidden>
+<h2>2 · Listen and inspect</h2>
+<audio id="audio" controls preload="metadata"></audio>
+<div id="readout">Move your pointer over the visualization to inspect a measurement.</div>
+<div id="zoomControls" style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px">
+<button type="button" id="zoomOut">−</button>
+<button type="button" id="zoomIn">+</button>
+<button type="button" id="zoomLeft">←</button>
+<button type="button" id="zoomRight">→</button>
+<button type="button" id="zoomReset">Reset</button>
+<span id="zoomLabel" style="color:#b5c6d0;font-size:13px">Full interval</span>
+</div>
+<div id="chartLayout">
+<div id="yaxis"></div>
+<div id="plot">
+<img id="map" alt="CQT magnitude by time and frequency">
+<div id="cursor"></div>
+<div id="marker"></div>
+</div>
+</div>
+<div id="xaxis"></div>
+<div class="axisTitle">Time in the original recording (mm:ss)</div>
+<div id="scale"><span>Relative magnitude</span><span>−60 dB</span><div id="gradient"></div><span>0 dB</span></div>
+<div class="explain">
+<p><strong>What was measured?</strong> The recording was converted to mono and analyzed using a Constant-Q Transform (CQT). At each successive time frame, the algorithm estimates the magnitude of 144 frequency components, spaced at 24 bins per octave.</p>
+<p><strong>How to read the image:</strong> Left to right is time. Bottom to top is increasing frequency. White indicates a stronger frequency component; black indicates a weaker one. The displayed brightness scale runs from −60 dB to 0 dB relative to the strongest CQT magnitude <em>within this selected excerpt</em>. Values below −60 dB appear black.</p>
+<p><strong>What it does not measure:</strong> A bright line is not necessarily a separate note, melody, voice, or instrument. One musical note may produce several lines because it contains harmonics.</p>
+<small id="settings"></small>
+</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data=null, values=null;
+let viewStart=0, viewEnd=1;
+const MIN_VISIBLE_FRAMES=4;
+
+function frameAt(fraction){
+ const frames=data.shape[1];
+ return Math.min(frames-1,Math.max(0,Math.floor(fraction*frames)));
+}
+function viewFraction(event){
+ const rect=$('plot').getBoundingClientRect();
+ return Math.max(0,Math.min(.999999,(event.clientX-rect.left)/rect.width));
+}
+function fullDuration(){return data.shape[1]*data.frame_seconds;}
+function visibleDuration(){return viewEnd-viewStart;}
+function updateView(start,end){
+ if(!data)return;
+ const full=fullDuration();
+ const minimum=Math.min(full,MIN_VISIBLE_FRAMES*data.frame_seconds);
+ const width=Math.max(minimum,Math.min(full,end-start));
+ viewStart=Math.max(0,Math.min(full-width,start));
+ viewEnd=viewStart+width;
+ const image=$('map');
+ image.style.width=(100*full/width)+'%';
+ image.style.maxWidth='none';
+ image.style.position='absolute';
+ image.style.left=(-100*viewStart/width)+'%';
+ image.style.top='0';
+ image.style.height='100%';
+ $('zoomLabel').textContent=
+   `Visible: ${formatTime(data.start+viewStart)}–${formatTime(Math.min(data.end,data.start+viewEnd))} · ${width.toFixed(2)} s`;
+ renderAxes();
+ playbackCursor();
+ $('marker').style.display='none';
+}
+function zoom(factor,anchor=.5){
+ if(!data)return;
+ const width=visibleDuration();
+ const nextWidth=Math.max(
+  Math.min(fullDuration(),MIN_VISIBLE_FRAMES*data.frame_seconds),
+  Math.min(fullDuration(),width*factor)
+ );
+ if(!audio.paused){
+  const playing=Math.max(0,Math.min(fullDuration(),audio.currentTime-data.start));
+  updateView(playing-nextWidth*.5,playing+nextWidth*.5);
+  return;
+ }
+ const fixed=viewStart+width*anchor;
+ updateView(fixed-nextWidth*anchor,fixed-nextWidth*anchor+nextWidth);
+}
+function pan(direction){
+ if(!data)return;
+ const shift=visibleDuration()*.35*direction;
+ updateView(viewStart+shift,viewEnd+shift);
+}
+const audio=$('audio');
+
+function formatTime(t){
+ const n=Math.max(0,Math.floor(t));
+ return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
+}
+function noteName(hz){
+ const midi=Math.round(69+12*Math.log2(hz/440));
+ const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+ return names[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
+}
+function decodeFloats(encoded){
+ const binary=atob(encoded);
+ const bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new Float32Array(bytes.buffer);
+}
+
+const PIKO_API="https://audioeditcloud.vercel.app";
+const DECODER_API="https://piko-audio-decoder.vercel.app";
+const ANALYZER_API="https://piko-visual-analyzer.vercel.app";
+let selectedSource=null;
+let localAudioURL=null;
+
+function validLibraryURL(url){
+ return typeof url==="string" &&
+ /^https:\/\/raw\.githubusercontent\.com\/asopozala-prog\/mushroom-audio-narrative-library-(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\/main\/[A-Za-z0-9_./-]+\.flac$/.test(url) &&
+ !url.split("/").some(part=>part===".."||part===".");
+}
+
+function setAnalysisSource(next){
+ audio.pause();
+ data=null;
+ values=null;
+ $('results').hidden=true;
+ if(localAudioURL)URL.revokeObjectURL(localAudioURL);
+ localAudioURL=next?.file?URL.createObjectURL(next.file):null;
+ selectedSource=next;
+ $('start').removeAttribute('max');
+ $('end').removeAttribute('max');
+ $('start').value=0;
+ $('end').value=30;
+ $('duration').textContent=next?'Reading recording duration…':'Total duration: —';
+ if(next){
+  audio.src=localAudioURL||next.url;
+  audio.load();
+ }else{
+  audio.removeAttribute('src');
+  audio.load();
+ }
+}
+
+$('audio').addEventListener('loadedmetadata',()=>{
+ if(!selectedSource)return;
+ const seconds=audio.duration;
+ if(!Number.isFinite(seconds)||seconds<=0)return;
+ $('duration').textContent=`Total duration: ${formatTime(seconds)} (${seconds.toFixed(1)} seconds)`;
+ $('start').max=seconds;
+ $('end').max=seconds;
+ $('end').value=Math.min(30,seconds);
+});
+
+$('audio').addEventListener('error',()=>{
+ if(selectedSource)$('duration').textContent='Browser audio preview unavailable.';
+});
+
+$('file').addEventListener('change',()=>{
+ $('localFile').value='';
+ const url=$('file').value;
+ setAnalysisSource(validLibraryURL(url)?{url}:null);
+});
+
+$('localFile').addEventListener('change',()=>{
+ $('file').value='';
+ const file=$('localFile').files[0];
+ setAnalysisSource(file?{file}:null);
+ if(file&&file.size>4000000){
+  $('status').textContent='Local audio exceeds the 4 MB upload limit.';
+ }
+});
+
+async function loadFiles(){
+ try{
+  const response=await fetch(PIKO_API+'/api/audio/batches');
+  if(!response.ok)throw Error('Could not read Piko collection.');
+  const result=await response.json();
+  $('file').replaceChildren(new Option('Choose collection recording',''));
+  for(const batch of result.batches){
+   const group=document.createElement('optgroup');
+   group.label=`${batch.theme||'Untitled'} · ${batch.id}`;
+   for(const track of batch.tracks||[]){
+    for(const recording of track.recordings||[]){
+     if(!validLibraryURL(recording.url))continue;
+     group.appendChild(new Option(
+      `${track.name.replaceAll('_',' ')} · ${recording.path.split('/').pop()}`,
+      recording.url
+     ));
+    }
+   }
+   if(group.children.length)$('file').appendChild(group);
+  }
+ }catch(err){
+  $('file').replaceChildren(new Option('Collection unavailable',''));
+  $('status').textContent=err.message;
+ }
+}
+
+async function cloudRequest(url,token,body,contentType='application/json'){
+ const response=await fetch(url,{
+  method:'POST',
+  headers:{Authorization:'Bearer '+token,'Content-Type':contentType},
+  body
+ });
+ if(!response.ok){
+  if(response.status===401)throw Error('Pair this device in Piko Sound Studio first.');
+  const error=await response.json().catch(()=>({}));
+  throw Error(error.error||`Cloud request failed (HTTP ${response.status}).`);
+ }
+ return response;
+}
+
+function renderMeasurements(result,measurements){
+ const [rows,frames]=result.shape;
+ const canvas=document.createElement('canvas');
+ canvas.width=frames;
+ canvas.height=rows;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)throw Error('Canvas visualization unavailable.');
+ const image=ctx.createImageData(frames,rows);
+ for(let row=0;row<rows;row++){
+  for(let col=0;col<frames;col++){
+   const value=measurements[row*frames+col];
+   const gray=Math.floor(Math.max(0,Math.min(1,(value+60)/60))*255);
+   const i=((rows-1-row)*frames+col)*4;
+   image.data[i]=image.data[i+1]=image.data[i+2]=gray;
+   image.data[i+3]=255;
+  }
+ }
+ ctx.putImageData(image,0,0);
+ const url=canvas.toDataURL('image/png');
+ if(url==='data:,')throw Error('Visualization exceeds browser canvas limits.');
+ return url;
+}
+
+function renderAxes(){
+ const [bins,frames]=data.shape;
+ const y=$('yaxis');y.replaceChildren();
+ for(let i=0;i<=6;i++){
+  const fraction=i/6;
+  const hz=data.frequency_min*Math.pow(2,(bins-1)*(1-fraction)/data.bins_per_octave);
+  const span=document.createElement('span');
+  span.style.top=(fraction*100)+'%';
+  span.textContent=hz>=1000?(hz/1000).toFixed(2)+'k Hz':Math.round(hz)+' Hz';
+  y.appendChild(span);
+ }
+ const x=$('xaxis');x.replaceChildren();
+ for(let i=0;i<=4;i++){
+  const span=document.createElement('span');
+  span.textContent=formatTime(data.start+viewStart+visibleDuration()*i/4);
+  x.appendChild(span);
+ }
+}
+function inspect(event){
+ if(!data)return;
+ const rect=$('plot').getBoundingClientRect();
+ const fx=viewFraction(event);
+ const fy=Math.max(0,Math.min(.999999,(event.clientY-rect.top)/rect.height));
+ const [bins,frames]=data.shape;
+ const column=frameAt((viewStart+fx*visibleDuration())/fullDuration());
+ const row=Math.min(bins-1,Math.floor((1-fy)*bins));
+ const hz=data.frequency_min*Math.pow(2,row/data.bins_per_octave);
+ const time=data.start+column*data.frame_seconds;
+ const db=values[row*frames+column];
+ $('readout').textContent=`Time ${formatTime(time)} (${time.toFixed(2)} s)   ·   Frequency ${hz.toFixed(1)} Hz (${noteName(hz)}, nearest note)   ·   Relative CQT magnitude ${db.toFixed(1)} dB`;
+ $('marker').style.display='block';
+ $('marker').style.left=(100*fx)+'%';
+ $('marker').style.top=(100*fy)+'%';
+}
+function playbackCursor(){
+ if(!data)return;
+ if(audio.currentTime>=data.end){audio.pause();}
+ const playing=audio.currentTime-data.start;
+ let fraction=(playing-viewStart)/visibleDuration();
+ if(!audio.paused && playing>=0 && playing<=fullDuration()
+    && visibleDuration()<fullDuration()
+    && (fraction<.15 || fraction>.70)){
+  const width=visibleDuration();
+  updateView(playing-width*.5,playing+width*.5);
+  return;
+ }
+ fraction=(playing-viewStart)/visibleDuration();
+ $('cursor').style.display=fraction>=0&&fraction<=1?'block':'none';
+ $('cursor').style.left=(100*Math.max(0,Math.min(1,fraction)))+'%';
+}
+$('zoomIn').addEventListener('click',()=>zoom(.5));
+$('zoomOut').addEventListener('click',()=>zoom(2));
+$('zoomLeft').addEventListener('click',()=>pan(-1));
+$('zoomRight').addEventListener('click',()=>pan(1));
+$('zoomReset').addEventListener('click',()=>updateView(0,fullDuration()));
+$('plot').addEventListener('wheel',event=>{
+ if(!data)return;
+ event.preventDefault();
+ zoom(event.deltaY<0?.8:1.25,viewFraction(event));
+},{passive:false});
+let drag=null;
+let suppressSeek=false;
+const plot=$('plot');
+plot.style.touchAction='none';
+plot.addEventListener('dragstart',event=>event.preventDefault());
+plot.addEventListener('pointerdown',event=>{
+ if(!data || !audio.paused || event.button!==0)return;
+ drag={id:event.pointerId,x:event.clientX,start:viewStart,moved:false};
+ plot.setPointerCapture(event.pointerId);
+});
+plot.addEventListener('pointermove',event=>{
+ if(drag && event.pointerId===drag.id){
+  const dx=event.clientX-drag.x;
+  if(Math.abs(dx)>4)drag.moved=true;
+  if(drag.moved){
+   const width=visibleDuration();
+   const seconds=dx/plot.getBoundingClientRect().width*width;
+   updateView(drag.start-seconds,drag.start-seconds+width);
+   $('readout').textContent='Drag to explore the timeline · Click to seek';
+   return;
+  }
+ }
+ inspect(event);
+});
+plot.addEventListener('pointerup',event=>{
+ if(!drag || event.pointerId!==drag.id)return;
+ if(drag.moved)suppressSeek=true;
+ drag=null;
+ if(plot.hasPointerCapture(event.pointerId))plot.releasePointerCapture(event.pointerId);
+});
+plot.addEventListener('pointercancel',event=>{
+ if(drag && event.pointerId===drag.id)drag=null;
+});
+$('plot').addEventListener('pointerleave',()=>{$('marker').style.display='none';});
+$('plot').addEventListener('click',event=>{
+ if(suppressSeek){suppressSeek=false;return;}
+ if(!data)return;
+ const r=$('plot').getBoundingClientRect();
+ const fraction=viewFraction(event);
+ audio.currentTime=Math.min(data.end,data.start+viewStart+fraction*visibleDuration());
+});
+audio.addEventListener('timeupdate',playbackCursor);
+audio.addEventListener('play',()=>{
+ if(data&&(audio.currentTime<data.start||audio.currentTime>=data.end))audio.currentTime=data.start;
+});
+
+$('analyze').addEventListener('click',async()=>{
+ const source=selectedSource;
+ const start=Number($('start').value),end=Number($('end').value);
+ const token=localStorage.getItem('piko-device-token');
+ if(!token){
+  $('status').textContent='Pair this device in Piko Sound Studio first.';
+  return;
+ }
+ if(!source||!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end-start>1200){
+  $('status').textContent='Choose audio and a valid interval of at most 20 minutes.';
+  return;
+ }
+ if(source.file&&source.file.size>4000000){
+  $('status').textContent='Local audio exceeds the 4 MB upload limit.';
+  return;
+ }
+ const controls=['analyze','file','localFile','start','end'];
+ controls.forEach(id=>$(id).disabled=true);
+ let job=null;
+ try{
+  $('status').textContent='Decoding selected audio interval…';
+  const params=new URLSearchParams({start:String(start),end:String(end)});
+  if(source.url)params.set('library',source.url);
+  const decoded=await (await cloudRequest(
+   DECODER_API+'/api/decode?'+params,token,
+   source.file||null,'application/octet-stream'
+  )).json();
+  job=decoded.job;
+
+  $('status').textContent='Computing constant-Q transform…';
+  const result=await (await cloudRequest(
+   ANALYZER_API+'/api/analyze',token,JSON.stringify({job})
+  )).json();
+
+  const [rows,frames]=result.shape;
+  if(rows!==144||!Number.isInteger(frames)||frames<1||frames>25840||
+     result.encoding!=='f32le'){
+   throw Error('Invalid analysis dimensions or encoding.');
+  }
+  const measurements=new Float32Array(rows*frames);
+  let received=0;
+
+  for(const block of result.blocks){
+   if(block.first_frame!==received||!Number.isInteger(block.frames)||
+      block.frames<1||received+block.frames>frames){
+    throw Error('Invalid measurement block.');
+   }
+   $('status').textContent=`Receiving measurements (${received}/${frames} frames)…`;
+   const response=await cloudRequest(
+    ANALYZER_API+'/api/result',token,JSON.stringify({job,index:block.index})
+   );
+   const bytes=await response.arrayBuffer();
+   if(bytes.byteLength!==rows*block.frames*4)throw Error('Incomplete measurement block.');
+   const chunk=new Float32Array(bytes);
+   for(let row=0;row<rows;row++){
+    measurements.set(
+     chunk.subarray(row*block.frames,(row+1)*block.frames),
+     row*frames+received
+    );
+   }
+   received+=block.frames;
+  }
+  if(received!==frames)throw Error('Incomplete analysis.');
+
+  const image=renderMeasurements(result,measurements);
+  data={...result,start:decoded.start,end:decoded.end};
+  values=measurements;
+  $('map').src=image;
+  audio.pause();
+  if(Number.isFinite(audio.duration))audio.currentTime=data.start;
+  $('cursor').style.display='block';
+  $('marker').style.display='none';
+  $('readout').textContent='Move your pointer over the visualization to inspect a measurement.';
+  $('settings').textContent=`Settings: ${data.sample_rate} Hz mono · CQT · ${data.bins_per_octave} bins/octave · ${rows} frequency bins · ${(data.frame_seconds*1000).toFixed(1)} ms between frames · ${frames} time frames.`;
+  $('results').hidden=false;
+  updateView(0,fullDuration());
+  $('status').textContent=`Analysis complete: ${formatTime(data.start)}–${formatTime(data.end)}.`;
+ }catch(err){
+  $('status').textContent='Error: '+err.message;
+ }finally{
+  if(job){
+   try{
+    await cloudRequest(ANALYZER_API+'/api/cleanup',token,JSON.stringify({job}));
+   }catch(err){
+    $('status').textContent+=' Temporary cloud cleanup pending.';
+   }
+  }
+  controls.forEach(id=>$(id).disabled=false);
+ }
+});
+loadFiles();
+</script>
+</body>
+</html>
