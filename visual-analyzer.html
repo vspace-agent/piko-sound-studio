@@ -4,61 +4,142 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piko 🐦 Visual Analyzer</title>
+<link rel="stylesheet" href="style.css">
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
+:root{color-scheme:light;font-family:system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:#101820;color:#e4edf2}
+body{margin:0;background:#f8f7f1;color:#26352f}
 main{max-width:1240px;margin:auto;padding:28px 24px 60px}
 h1{font-size:25px;font-weight:550;margin:0 0 6px}
 h2{font-size:17px;font-weight:550;margin:0 0 15px}
-p{line-height:1.6;color:#afbfca}
-.card{background:#18232c;border:1px solid #31434e;border-radius:12px;padding:22px;margin-top:22px}
+p{line-height:1.6;color:#728078}
+.card{background:#fffefa;border:1px solid #e5e7dc;border-radius:12px;padding:22px;margin-top:22px}
 .fields{display:grid;grid-template-columns:minmax(200px,1fr) 130px 130px auto;gap:14px;align-items:end}
-label{display:block;color:#c5d3dc;font-size:13px}
+label{display:block;color:#617168;font-size:13px}
 select,input,button{font:inherit;border-radius:7px;padding:11px;margin-top:7px}
-select,input{width:100%;background:#0f1921;border:1px solid #465c69;color:#edf5f9}
-button{border:0;background:#a9d3c2;color:#10231d;font-weight:650;cursor:pointer;padding:12px 22px}
+select,input{width:100%;background:#fdfefa;border:1px solid #d9ded4;color:#26352f}
+button{border:0;background:#496b53;color:#ffffff;font-weight:650;cursor:pointer;padding:12px 22px}
 button:disabled{opacity:.5;cursor:wait}
-#status{min-height:22px;font-size:13px;color:#b7c9d3;margin-top:13px}
+#status{min-height:22px;font-size:13px;color:#657968;margin-top:13px}
 audio{width:100%;margin:5px 0 12px}
-#readout{background:#101a22;border:1px solid #354954;border-radius:7px;padding:12px 15px;min-height:48px;font-variant-numeric:tabular-nums;margin:10px 0 16px}
+#readout{background:#f7f8f2;border:1px solid #d9e2d7;border-radius:7px;padding:12px 15px;min-height:48px;font-variant-numeric:tabular-nums;margin:10px 0 16px}
 #chartLayout{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px}
-#yaxis{position:relative;height:410px;color:#c3d1d9;font-size:12px}
+#yaxis{position:relative;height:410px;color:#617168;font-size:12px}
 #yaxis span{position:absolute;right:7px;transform:translateY(-50%)}
-#plot{position:relative;height:410px;border:1px solid #50606b;overflow:hidden;cursor:crosshair;background:#05090c}
+#plot{position:relative;height:410px;border:1px solid #d9ded4;overflow:hidden;cursor:crosshair;background:#05090c}
 #map{display:block;width:100%;height:100%;image-rendering:auto}
 #cursor{position:absolute;top:0;bottom:0;width:2px;background:#e8bd7b;pointer-events:none;display:none}
 #marker{position:absolute;width:9px;height:9px;border:1px solid #ffcc85;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;display:none}
-#xaxis{display:flex;justify-content:space-between;margin:9px 0 0 88px;color:#c3d1d9;font-size:12px}
-.axisTitle{text-align:center;color:#b5c6d0;font-size:12px;margin:9px 0}
-#scale{display:flex;align-items:center;gap:12px;color:#b5c6d0;font-size:12px;margin:17px 0}
+#xaxis{display:flex;justify-content:space-between;margin:9px 0 0 88px;color:#617168;font-size:12px}
+.axisTitle{text-align:center;color:#728078;font-size:12px;margin:9px 0}
+#scale{display:flex;align-items:center;gap:12px;color:#728078;font-size:12px;margin:17px 0}
 #gradient{width:180px;height:12px;background:linear-gradient(to right,#000,#fff);border:1px solid #61707a}
-.explain{border-top:1px solid #344651;margin-top:18px;padding-top:12px}
-.explain strong{color:#e6f0f5}
-small{color:#a9bbc6}
+.explain{border-top:1px solid #e5e7dc;margin-top:18px;padding-top:12px}
+.explain strong{color:#26352f}
+small{color:#839087}
 [hidden]{display:none!important}
 @media(max-width:750px){.fields{grid-template-columns:1fr 1fr}.fileField{grid-column:1/-1}button{grid-column:1/-1}}
+
+main{max-width:1080px}
+h1{font-family:Georgia,serif;font-size:clamp(34px,6vw,58px);font-weight:400;letter-spacing:-.045em;margin:12px 0}
+h2{font-family:Georgia,serif;font-size:25px;font-weight:400}
+.card{border-radius:18px;box-shadow:0 7px 24px rgba(47,67,47,.035)}
+a{color:#496b53}
+.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fields .fileField,.fields p,#analyze{grid-column:1/-1}
+input,select{min-width:0;font-size:16px}
+#zoomControls button{background:#fdfefa;color:#3d5546;border:1px solid #d9ded4;padding:9px 14px}
+#plot{background:#000}
+#scale{flex-wrap:wrap}
+#gradient{width:120px}
+@media(max-width:620px){
+ main{padding:24px 13px 36px}
+ .card{padding:21px 16px}
+ #chartLayout{grid-template-columns:48px minmax(0,1fr);gap:5px}
+ #yaxis,#plot{height:300px}
+ #yaxis,#xaxis{font-size:10px}
+ #xaxis{margin-left:53px}
+ #yaxis span{right:3px}
+}
+
+.source-picker{grid-column:1/-1;min-width:0}
+.source-panel{display:grid;gap:12px;margin:16px 0}
+.source-picker select{width:100%;max-width:100%}
+.source-picker label{margin-bottom:8px}
+.search-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.search-controls label:first-child{grid-column:1/-1}
+.prompt-preview{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5ed;border:1px solid #d9e2d7;border-radius:9px;padding:13px;font-size:13px}
+#catalogStatus{font-size:12px;overflow-wrap:anywhere}
+@media(max-width:620px){.source-picker{width:100%}}
 </style>
 </head>
 <body>
 <main><p><a href="index.html">← Piko 🐦 Sound Studio</a></p>
-<h1>🍄 Mushroom House Music Lab</h1>
+<span class="eyebrow">MUSHROOM HOUSE 🍄 STUDIO</span>
+<h1>Piko 🐦 Visual Analyzer<span class="period">.</span></h1>
 <p>Explore how musical sound changes over time — and inspect the measurements behind the picture.</p>
 
 <section class="card">
 <h2>1 · Choose music</h2>
 <div class="fields">
-<label class="fileField">Audio file
-<select id="file"><option value="">Loading Piko collection…</option></select></label>
-<label>Or choose local audio
+
+<div class="source-picker">
+<label>Audio source
+<select id="sourceMode">
+<option value="collection">Lasu 🦩 Audio Collection</option>
+<option value="search">Audio Narrative Search</option>
+<option value="saved">Piko 🐦 Saved Audio</option>
+<option value="local">Local audio file</option>
+</select></label>
+
+<div id="collectionPanel" class="source-panel">
+<label>Find batch theme
+<input id="themeQuery" type="search" placeholder="Search themes"></label>
+<label>Batch theme<select id="themeSelect"></select></label>
+<label>Collection batch<select id="batchSelect"></select></label>
+<label>Prompt / track<select id="trackSelect"></select></label>
+<p id="promptPreview" class="prompt-preview" hidden></p>
+</div>
+
+<div id="searchPanel" class="source-panel" hidden>
+<div class="search-controls">
+    <label>Search music <input id="search-text" type="search" placeholder="saxophone warm autumn"></label>
+    <label>Style <select id="filter-style"><option value="">Any</option><option>jazz</option><option>classical</option><option>chamber</option><option>ambient</option></select></label>
+    <label>Instrument <select id="filter-instrument"><option value="">Any</option><option>saxophone</option><option>piano</option><option>cello</option><option>violin</option><option>guitar</option><option>bass</option><option>drums</option></select></label>
+    <label>Mood <select id="filter-mood"><option value="">Any</option><option>gentle</option><option>playful</option><option>warm</option><option>tense</option><option>romantic</option></select></label>
+    <label>Min BPM <input id="bpm-min" type="number" min="1" max="400" placeholder="Min"></label>
+    <label>Max BPM <input id="bpm-max" type="number" min="1" max="400" placeholder="Max"></label>
+  </div>
+<p id="search-count" class="muted"></p>
+<label>Matching prompt<select id="sceneSelect"></select></label>
+<p id="searchPrompt" class="prompt-preview" hidden></p>
+</div>
+
+<div id="savedPanel" class="source-panel" hidden>
+<label>Saved audio folder
+<select id="savedFolder">
+<option value="processed">Processed audio</option>
+<option value="uploads">Original uploads</option>
+</select></label>
+</div>
+
+<label id="recordingField">Recording
+<select id="file"><option value="">Choose recording</option></select>
+</label>
+
+<div id="localPanel" hidden>
+<label>Local audio file
 <input id="localFile" type="file" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm">
 </label>
+</div>
+<p id="catalogStatus" class="muted" aria-live="polite"></p>
+</div>
 <p>Local uploads: up to 4 MB. Analysis interval: up to 20 minutes.</p>
 <label>Start (seconds)<input id="start" type="number" min="0" step=".1" value="0"></label>
-<label>End (seconds)<input id="end" type="number" min=".1" step=".1" value="30"></label>
+<label>End (seconds)<input id="end" type="number" min=".1" step="any" value=""></label>
 <button id="analyze">Analyze</button>
 </div>
-<div id="duration" style="margin-top:12px;color:#a9d3c2;font-size:14px" aria-live="polite">Total duration: —</div>
+<div id="duration" style="margin-top:12px;color:#496b53;font-size:14px" aria-live="polite">Total duration: —</div>
 <div id="status" role="status">Choose a recording and an interval of up to 1200 seconds (20 minutes).</div>
 </section>
 
@@ -72,7 +153,7 @@ small{color:#a9bbc6}
 <button type="button" id="zoomLeft">←</button>
 <button type="button" id="zoomRight">→</button>
 <button type="button" id="zoomReset">Reset</button>
-<span id="zoomLabel" style="color:#b5c6d0;font-size:13px">Full interval</span>
+<span id="zoomLabel" style="color:#728078;font-size:13px">Full interval</span>
 </div>
 <div id="chartLayout">
 <div id="yaxis"></div>
@@ -173,9 +254,10 @@ const ANALYZER_API="https://piko-visual-analyzer.vercel.app";
 let selectedSource=null;
 let localAudioURL=null;
 
+
 function validLibraryURL(url){
  return typeof url==="string" &&
- /^https:\/\/raw\.githubusercontent\.com\/asopozala-prog\/mushroom-audio-narrative-library-(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\/main\/[A-Za-z0-9_./-]+\.flac$/.test(url) &&
+ /^https:\/\/raw\.githubusercontent\.com\/asopozala-prog\/(?:mushroom-audio-narrative-library(?:-(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))?\/main\/[A-Za-z0-9_./-]+\.flac|Piko_Sound_Studio\/main\/(?:uploads|processed)\/[A-Za-z0-9_-]+\.(?:wav|mp3|flac|webm|ogg|m4a|aac|mp4))$/.test(url) &&
  !url.split("/").some(part=>part===".."||part===".");
 }
 
@@ -190,7 +272,7 @@ function setAnalysisSource(next){
  $('start').removeAttribute('max');
  $('end').removeAttribute('max');
  $('start').value=0;
- $('end').value=30;
+ $('end').value='';
  $('duration').textContent=next?'Reading recording duration…':'Total duration: —';
  if(next){
   audio.src=localAudioURL||next.url;
@@ -208,12 +290,286 @@ $('audio').addEventListener('loadedmetadata',()=>{
  $('duration').textContent=`Total duration: ${formatTime(seconds)} (${seconds.toFixed(1)} seconds)`;
  $('start').max=seconds;
  $('end').max=seconds;
- $('end').value=Math.min(30,seconds);
+ $('end').value=Math.min(1200,seconds);
+ if(seconds>1200){
+  $('status').textContent='Recording exceeds 20 minutes. Choose an interval within the analysis limit.';
+ }else{
+  $('status').textContent='Full recording selected for analysis.';
+ }
 });
 
 $('audio').addEventListener('error',()=>{
  if(selectedSource)$('duration').textContent='Browser audio preview unavailable.';
 });
+
+const vocabulary = {
+  style: {
+    jazz: ['jazz', 'swing'], classical: ['classical', 'orchestral'],
+    chamber: ['chamber'], ambient: ['ambient', 'atmospheric']
+  },
+  instrument: {
+    saxophone: ['saxophone', 'sax'], piano: ['piano'],
+    cello: ['cello', 'cellos'], violin: ['violin', 'violins'],
+    guitar: ['guitar'], bass: ['bass'], drums: ['drums', 'percussion']
+  },
+  mood: {
+    gentle: ['gentle', 'delicate'], playful: ['playful'],
+    warm: ['warm'], tense: ['tense', 'tension'],
+    romantic: ['romantic']
+  }
+};
+
+function containsWord(text, word) {
+  return new RegExp('(?:^|[^a-z])' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[^a-z])', 'i').test(text);
+}
+
+function matchesFilter(prompt, category, selected) {
+  if (!selected) return true;
+  return (vocabulary[category][selected] || []).some(word => containsWord(prompt, word));
+}
+
+function sceneBPM(prompt) {
+  const match = prompt.match(/\b(\d{2,3})\s*BPM\b/i);
+  return match ? Number(match[1]) : null;
+}
+
+
+let batches=[];
+let archiveStories=null;
+let matchingScenes=[];
+let collectionPromise=null;
+let archivePromise=null;
+let sourceRevision=0;
+
+function fillOptions(id,items,placeholder){
+ const select=$(id);
+ select.replaceChildren(new Option(placeholder,''));
+ for(const item of items)select.add(new Option(item.label,item.value));
+}
+
+function resetRecording(){
+ fillOptions('file',[],'Choose recording');
+ $('localFile').value='';
+ setAnalysisSource(null);
+}
+
+function showPrompt(id,text){
+ $(id).textContent=text||'';
+ $(id).hidden=!text;
+}
+
+function recordingOptions(recordings){
+ fillOptions('file',recordings.filter(r=>validLibraryURL(r.url)).map((r,i)=>({
+  label:`${i+1} · ${r.label||r.path?.split('/').pop()||'Recording'}`,
+  value:r.url
+ })),'Choose recording');
+}
+
+function themeKey(batch){return batch.theme||`untitled:${batch.id}`;}
+
+function renderThemes(){
+ const terms=$('themeQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const themes=[...new Set(batches.map(themeKey))].sort();
+ fillOptions('themeSelect',themes.filter(theme=>
+  terms.every(term=>theme.replaceAll('_',' ').toLowerCase().includes(term))
+ ).map(theme=>({label:theme.replaceAll('_',' '),value:theme})),'Choose batch theme');
+ fillOptions('batchSelect',[],'Choose collection batch');
+ fillOptions('trackSelect',[],'Choose prompt / track');
+ showPrompt('promptPreview','');
+ resetRecording();
+}
+
+async function loadCollection(){
+ if(!collectionPromise){
+  collectionPromise=fetch(PIKO_API+'/api/audio/batches')
+   .then(response=>{
+    if(!response.ok)throw Error('Collection unavailable.');
+    return response.json();
+   }).then(result=>{
+    if(!Array.isArray(result.batches))throw Error('Invalid collection.');
+    batches=result.batches;
+   }).catch(error=>{collectionPromise=null;throw error;});
+ }
+ await collectionPromise;
+}
+
+$('themeQuery').addEventListener('input',renderThemes);
+
+$('themeSelect').addEventListener('change',()=>{
+ fillOptions('batchSelect',batches.map((batch,index)=>({batch,index}))
+  .filter(item=>themeKey(item.batch)===$('themeSelect').value)
+  .map(({batch,index})=>({
+   label:`${batch.route||''} · ${batch.id} · ${batch.recording_count} recordings`,
+   value:String(index)
+  })),'Choose collection batch');
+ fillOptions('trackSelect',[],'Choose prompt / track');
+ showPrompt('promptPreview','');
+ resetRecording();
+});
+
+function currentBatch(){
+ return $('batchSelect').value===''?null:batches[Number($('batchSelect').value)];
+}
+
+$('batchSelect').addEventListener('change',()=>{
+ const batch=currentBatch();
+ fillOptions('trackSelect',(batch?.tracks||[]).map((track,index)=>({
+  label:track.name.replaceAll('_',' '),value:String(index)
+ })),'Choose prompt / track');
+ showPrompt('promptPreview','');
+ resetRecording();
+});
+
+$('trackSelect').addEventListener('change',()=>{
+ resetRecording();
+ const batch=currentBatch();
+ const track=$('trackSelect').value===''?null:batch?.tracks[Number($('trackSelect').value)];
+ if(!track)return;
+ showPrompt('promptPreview',batch.music_prompts?.[track.name]||
+  (track.name==='track_01_batch_story'?batch.story:''));
+ recordingOptions(track.recordings||[]);
+});
+
+const archiveRepos=[
+ 'mushroom-audio-narrative-library',
+ ...['monday','tuesday','wednesday','thursday','friday','saturday','sunday']
+ .map(day=>'mushroom-audio-narrative-library-'+day)
+];
+
+async function loadArchive(){
+ if(!archivePromise){
+  archivePromise=(async()=>{
+   const results=await Promise.all(archiveRepos.map(async(repo,index)=>{
+    const base='https://raw.githubusercontent.com/asopozala-prog/'+repo+'/main/';
+    try{
+     const response=await fetch(base+'audio_narrative_catalog.json',{cache:'no-store'});
+     if(response.status===404&&index!==0)return null;
+     if(!response.ok)throw Error('HTTP '+response.status);
+     const document=await response.json();
+     if(!Array.isArray(document.stories))throw Error('Invalid archive catalog.');
+     return {document,base};
+    }catch(error){return {error:repo+': '+error.message};}
+   }));
+   if(!results[0]||results[0].error)throw Error('Main Audio Narrative archive unavailable.');
+   const themes=new Map(),seen=new Set(),warnings=[];
+   for(const result of results){
+    if(!result)continue;
+    if(result.error){warnings.push(result.error);continue;}
+    for(const story of result.document.stories){
+     if(!themes.has(story.id))themes.set(story.id,{...story,scenes:[]});
+     const target=themes.get(story.id);
+     for(const scene of story.scenes||[]){
+      let merged=target.scenes.find(item=>item.id===scene.id);
+      if(!merged){merged={...scene,recordings:[]};target.scenes.push(merged);}
+      for(const recording of scene.recordings||[]){
+       if(!recording.audio?.url)continue;
+       const url=new URL(recording.audio.url,result.base).href;
+       if(seen.has(recording.id)||!validLibraryURL(url))continue;
+       seen.add(recording.id);
+       merged.recordings.push({...recording,url,label:recording.model});
+      }
+     }
+    }
+   }
+   archiveStories=[...themes.values()];
+   return warnings;
+  })().catch(error=>{archivePromise=null;throw error;});
+ }
+ return archivePromise;
+}
+
+function renderSearch(){
+ const query=$('search-text').value.trim().toLowerCase();
+ const terms=query.split(/\s+/).filter(Boolean);
+ const minimum=$('bpm-min').value,maximum=$('bpm-max').value;
+ matchingScenes=[];
+ for(const story of archiveStories||[]){
+  for(const scene of story.scenes){
+   if(!scene.recordings.length)continue;
+   const prompt=scene.prompt.toLowerCase();
+   const bpm=sceneBPM(scene.prompt);
+   if(!matchesFilter(prompt,'style',$('filter-style').value)||
+      !matchesFilter(prompt,'instrument',$('filter-instrument').value)||
+      !matchesFilter(prompt,'mood',$('filter-mood').value)||
+      (minimum!==''&&(bpm===null||bpm<Number(minimum)))||
+      (maximum!==''&&(bpm===null||bpm>Number(maximum))))continue;
+   const haystack=[story.title,scene.title,scene.prompt].join(' ').toLowerCase();
+   if(!terms.every(term=>haystack.includes(term)))continue;
+   const score=terms.reduce((n,term)=>n+(prompt.includes(term)?2:1),0)+
+    (query&&haystack.includes(query)?5:0);
+   matchingScenes.push({story,scene,bpm,score});
+  }
+ }
+ matchingScenes.sort((a,b)=>b.score-a.score||
+  a.story.title.localeCompare(b.story.title)||a.scene.order-b.scene.order);
+ $('search-count').textContent=matchingScenes.length+' matching prompts';
+ fillOptions('sceneSelect',matchingScenes.map((item,index)=>({
+  label:`${item.story.title} · ${item.scene.title}${item.bpm===null?'':' · '+item.bpm+' BPM'}`,
+  value:String(index)
+ })),'Choose matching prompt');
+ showPrompt('searchPrompt','');
+ resetRecording();
+}
+
+for(const id of ['search-text','filter-style','filter-instrument','filter-mood','bpm-min','bpm-max']){
+ $(id).addEventListener('input',renderSearch);
+}
+
+$('sceneSelect').addEventListener('change',()=>{
+ resetRecording();
+ const item=$('sceneSelect').value===''?null:matchingScenes[Number($('sceneSelect').value)];
+ showPrompt('searchPrompt',item?.scene.prompt);
+ if(item)recordingOptions(item.scene.recordings);
+});
+
+async function loadSaved(revision){
+ const folder=$('savedFolder').value;
+ const response=await fetch('https://api.github.com/repos/asopozala-prog/Piko_Sound_Studio/contents/'+folder+'?ref=main');
+ if(!response.ok)throw Error('Saved audio unavailable: HTTP '+response.status);
+ const entries=await response.json();
+ if(revision!==sourceRevision)return;
+ if(!Array.isArray(entries))throw Error('Invalid saved audio listing.');
+ const recordings=entries.filter(item=>item.type==='file'&&validLibraryURL(item.download_url))
+  .map(item=>({url:item.download_url,label:item.name}));
+ recordingOptions(recordings);
+ $('catalogStatus').textContent=recordings.length+' saved recordings';
+}
+
+async function loadFiles(){
+ const revision=++sourceRevision;
+ const mode=$('sourceMode').value;
+ resetRecording();
+ for(const [id,value] of [
+  ['collectionPanel','collection'],['searchPanel','search'],
+  ['savedPanel','saved'],['localPanel','local']
+ ])$(id).hidden=mode!==value;
+ $('recordingField').hidden=mode==='local';
+ $('catalogStatus').textContent='Loading audio sources…';
+ try{
+  if(mode==='collection'){
+   await loadCollection();
+   if(revision!==sourceRevision)return;
+   renderThemes();
+   $('catalogStatus').textContent=batches.length+' collection batches';
+  }else if(mode==='search'){
+   const warnings=await loadArchive();
+   if(revision!==sourceRevision)return;
+   renderSearch();
+   $('catalogStatus').textContent=warnings.length?
+    'Some archives unavailable: '+warnings.join('; '):
+    archiveStories.length+' Audio Narrative themes';
+  }else if(mode==='saved'){
+   await loadSaved(revision);
+  }else{
+   $('catalogStatus').textContent='Choose audio up to 4 MB.';
+  }
+ }catch(error){
+  if(revision===sourceRevision)$('catalogStatus').textContent=error.message;
+ }
+}
+
+$('sourceMode').addEventListener('change',loadFiles);
+$('savedFolder').addEventListener('change',loadFiles);
 
 $('file').addEventListener('change',()=>{
  $('localFile').value='';
@@ -225,36 +581,8 @@ $('localFile').addEventListener('change',()=>{
  $('file').value='';
  const file=$('localFile').files[0];
  setAnalysisSource(file?{file}:null);
- if(file&&file.size>4000000){
-  $('status').textContent='Local audio exceeds the 4 MB upload limit.';
- }
+ if(file&&file.size>4000000)$('status').textContent='Local audio exceeds the 4 MB upload limit.';
 });
-
-async function loadFiles(){
- try{
-  const response=await fetch(PIKO_API+'/api/audio/batches');
-  if(!response.ok)throw Error('Could not read Piko collection.');
-  const result=await response.json();
-  $('file').replaceChildren(new Option('Choose collection recording',''));
-  for(const batch of result.batches){
-   const group=document.createElement('optgroup');
-   group.label=`${batch.theme||'Untitled'} · ${batch.id}`;
-   for(const track of batch.tracks||[]){
-    for(const recording of track.recordings||[]){
-     if(!validLibraryURL(recording.url))continue;
-     group.appendChild(new Option(
-      `${track.name.replaceAll('_',' ')} · ${recording.path.split('/').pop()}`,
-      recording.url
-     ));
-    }
-   }
-   if(group.children.length)$('file').appendChild(group);
-  }
- }catch(err){
-  $('file').replaceChildren(new Option('Collection unavailable',''));
-  $('status').textContent=err.message;
- }
-}
 
 async function cloudRequest(url,token,body,contentType='application/json'){
  const response=await fetch(url,{
@@ -401,6 +729,10 @@ audio.addEventListener('play',()=>{
 
 $('analyze').addEventListener('click',async()=>{
  const source=selectedSource;
+ if(!$('end').value){
+  $('status').textContent='Wait for the recording duration before analyzing.';
+  return;
+ }
  const start=Number($('start').value),end=Number($('end').value);
  const token=localStorage.getItem('piko-device-token');
  if(!token){
@@ -415,7 +747,10 @@ $('analyze').addEventListener('click',async()=>{
   $('status').textContent='Local audio exceeds the 4 MB upload limit.';
   return;
  }
- const controls=['analyze','file','localFile','start','end'];
+ const controls=['analyze','file','localFile','start','end','sourceMode',
+ 'themeQuery','themeSelect','batchSelect','trackSelect','search-text',
+ 'filter-style','filter-instrument','filter-mood','bpm-min','bpm-max',
+ 'sceneSelect','savedFolder'];
  controls.forEach(id=>$(id).disabled=true);
  let job=null;
  try{
