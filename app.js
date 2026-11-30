@@ -7,6 +7,9 @@ const batchSelect = $("library-story");
 const themeSearch = $("theme-search");
 const themeSearchStatus = $("theme-search-status");
 let source = null, selectedVoice = null, recorder = null, stream = null;
+let editorMode = "voice", selectedProcessor = null;
+let voiceCatalog = [], processorCatalog = [];
+let processorLoad = null;
 let sourceUrl = null, resultUrl = null, timer = null, busy = false;
 
 let resultBlob = null;
@@ -21,7 +24,13 @@ function message(text, error = false) {
   $("status").classList.toggle("error", error);
 }
 function updateButtons() {
-  $("transform-btn").disabled = !source || !waveform.selection || !selectedVoice || !!recorder || busy;
+  const ready = editorMode === "voice" ? !!selectedVoice : !!selectedProcessor && paired;
+  $("transform-btn").disabled = !source || !waveform.selection || !ready || !!recorder || busy;
+  $("editor-mode").disabled = busy;
+  $("voice-list").disabled = busy || !voiceCatalog.length;
+  $("processor-list").disabled = busy || !processorCatalog.length;
+  $("stretch-factor").disabled = busy;
+  $("output-format").disabled = busy;
   $("record-btn").disabled = !!recorder || busy;
   $("file-input").disabled = !!recorder || busy;
   $("save-original").disabled = !paired || !source?.file || !!recorder || busy || saving;
@@ -208,63 +217,112 @@ $("file-input").onchange = () => {
   const file = $("file-input").files[0];
   if (file) setSource({file, name: file.name});
 };
+function fillEditorOptions(id, items, placeholder, label) {
+  const select = $(id);
+  select.replaceChildren(new Option(placeholder, ""));
+  for (const item of items) {
+    select.add(new Option(label(item), item.id));
+  }
+}
 async function loadVoices() {
   try {
     const response = await fetch(API + "/api/voices");
     if (!response.ok) throw Error("Voice API: HTTP " + response.status);
-    const data = await response.json();
-    $("voice-list").replaceChildren();
-    for (const voice of data.voices) {
-      const label = document.createElement("label");
-      label.className = "voice-card";
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.name = "voice";
-      radio.value = voice.id;
-      radio.onchange = () => { selectedVoice = voice.id; updateButtons(); };
-      const title = document.createElement("span");
-      title.className = "voice-name";
-      title.textContent = voice.name;
-      const note = document.createElement("span");
-      note.className = "voice-note";
-      note.textContent = voice.notes;
-      label.append(radio, title, note);
-      $("voice-list").append(label);
-    }
-    message(`${data.voices.length} character voices available.`);
+    voiceCatalog = (await response.json()).voices;
+    fillEditorOptions("voice-list", voiceCatalog, "Choose a character voice", v => v.name);
+    message(`${voiceCatalog.length} character voices available.`);
   } catch (e) {
-    $("voice-list").textContent = "Could not load character voices.";
     message(e.message, true);
+  } finally {
+    updateButtons();
   }
 }
+$("voice-list").onchange = () => {
+  selectedVoice = $("voice-list").value || null;
+  $("voice-description").textContent =
+    voiceCatalog.find(v => v.id === selectedVoice)?.notes || "";
+  updateButtons();
+};
+async function loadProcessors() {
+  if (processorCatalog.length) return;
+  if (processorLoad) return processorLoad;
+  processorLoad = (async () => {
+    try {
+      const response = await fetch(API + "/api/soundart/processors");
+      if (!response.ok) throw Error("SoundArt API: HTTP " + response.status);
+      processorCatalog = (await response.json()).processors;
+      fillEditorOptions("processor-list", processorCatalog,
+        "Choose a processor", p => `${p.processor} · ${p.title}`);
+    } catch (e) {
+      message(e.message, true);
+    } finally {
+      processorLoad = null;
+      updateButtons();
+    }
+  })();
+  return processorLoad;
+}
+$("processor-list").onchange = () => {
+  selectedProcessor = $("processor-list").value || null;
+  $("processor-description").textContent =
+    processorCatalog.find(p => p.id === selectedProcessor)?.description || "";
+  updateButtons();
+};
+$("editor-mode").onchange = () => {
+  editorMode = $("editor-mode").value;
+  const soundart = editorMode === "soundart";
+  $("voice-editor").hidden = soundart;
+  $("soundart-editor").hidden = !soundart;
+  $("editor-limits").textContent = soundart
+    ? "Mono · 44.1 kHz · selections up to 120 seconds. Output up to 4 MB. Use MP3 for longer results."
+    : "Mono · 44.1 kHz · up to 180 seconds. Local uploads up to 4 MB; library sources up to 25 MB. Output up to 4 MB.";
+  if (soundart) loadProcessors();
+  updateButtons();
+};
 $("transform-btn").onclick = async () => {
-  if (!source || !selectedVoice || busy) return;
+  const soundart = editorMode === "soundart";
+  const choice = soundart ? selectedProcessor : selectedVoice;
+  if (!source || !choice || busy) return;
+  if (soundart && !paired) {
+    message("Pair this device before using SoundArt Lab.", true);
+    return;
+  }
   if (source.file?.size > 4000000) {
     message("Local audio exceeds 4 MB. Choose a smaller file.", true);
     return;
   }
   busy = true;
   updateButtons();
-  const voice = selectedVoice;
+  const voice = choice;
   const format = $("output-format").value;
   const input = source;
   const trim = waveform.selection;
-  if (!trim || trim.end - trim.start > 180) {
+  const maxSeconds = soundart ? 120 : 180;
+  if (!trim || trim.end - trim.start > maxSeconds) {
     busy = false;
     updateButtons();
-    message("Select an audio region of up to 180 seconds.", true);
+    message(`Select an audio region of up to ${maxSeconds} seconds.`, true);
     return;
   }
   waveform.stop();
-  const params = new URLSearchParams({voice, format, start: trim.start, end: trim.end});
+  const params = new URLSearchParams({format, start: trim.start, end: trim.end});
+  if (soundart) {
+    params.set("processor", choice);
+    params.set("stretch", $("stretch-factor").value);
+  } else {
+    params.set("voice", choice);
+  }
   if (input.url) params.set("library", input.url);
   $("transform-btn").textContent = "Transforming…";
   message("Processing audio in the Vercel playground…");
   try {
-    const response = await fetch(API + "/api/transform?" + params, {
+    const endpoint = soundart ? "/api/soundart/transform?" : "/api/transform?";
+    const headers = {"Content-Type": "application/octet-stream"};
+    if (soundart) headers.Authorization = "Bearer " + deviceToken;
+    const response = await fetch(API + endpoint + params, {
       method: "POST",
       body: input.file || null,
-      headers: {"Content-Type": "application/octet-stream"}
+      headers
     });
     if (!response.ok) {
       let detail = `HTTP ${response.status}`;
@@ -277,9 +335,11 @@ $("transform-btn").onclick = async () => {
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = URL.createObjectURL(blob);
     $("result-player").src = resultUrl;
-    $("result-name").textContent = `Voice: ${voice}`;
+    $("result-name").textContent = soundart
+      ? `SoundArt: ${processorCatalog.find(p => p.id === choice)?.title || choice} · ${params.get("stretch")}×`
+      : `Voice: ${voice}`;
     $("download-link").href = resultUrl;
-    $("download-link").download = `${input.name.replace(/\.[^.]+$/, "")}__${voice}.${format}`;
+    $("download-link").download = `${input.name.replace(/\.[^.]+$/, "")}__${soundart ? "soundart_" + choice + "_" + params.get("stretch") + "x" : voice}.${format}`;
     resultFilename = $("download-link").download;
     $("result-empty").hidden = true;
     $("result-ready").hidden = false;

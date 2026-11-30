@@ -162,3 +162,9 @@ footer { font-size: 11px; color: #9ba49b; text-align: center; margin-top: 26px; 
   outline: 2px solid #496b53;
   outline-offset: 3px;
 }
+
+/* Shared-input editor selection */
+.editor-controls { margin: 18px 0; }
+.editor-controls[hidden] { display: none !important; }
+.editor-controls select { width: 100%; }
+#editor-mode { width: 100%; font-weight: 600; }

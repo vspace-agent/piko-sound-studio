@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piko 🐦 Sound Studio · Audio Edit</title>
-  <link rel="stylesheet" href="style.css?v=328694d81e62">
+  <link rel="stylesheet" href="style.css?v=ec1cc9e143a0">
   <script src="waveform.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=08547bc75209" defer></script>
 </head>
 <body>
   <main class="studio">
@@ -106,19 +106,41 @@
       <div class="section-heading">
         <span class="step">02</span>
         <div>
-          <h2 id="voice-heading">Choose a voice</h2>
-          <p>Six original audition voices and ten Bear, Frog and Cacifer voices.</p>
+          <h2 id="voice-heading">Choose an editor</h2>
+          <p>Explore character voices or sculpt the sound of your recording.</p>
         </div>
       </div>
-      <div id="voice-list" class="voice-grid" role="radiogroup" aria-label="Character voice">
-        <p class="muted">Loading voices…</p>
+      <label for="editor-mode">Audio editor</label>
+      <select id="editor-mode">
+        <option value="voice">Trusa Voice</option>
+        <option value="soundart">SoundArt Lab</option>
+      </select>
+      <div id="voice-editor" class="editor-controls">
+        <label for="voice-list">Character voice</label>
+        <select id="voice-list" disabled>
+          <option value="">Loading voices…</option>
+        </select>
+        <p id="voice-description" class="file-label"></p>
+      </div>
+      <div id="soundart-editor" class="editor-controls" hidden>
+        <label for="processor-list">SoundArt processor</label>
+        <select id="processor-list" disabled>
+          <option value="">Choose a processor</option>
+        </select>
+        <p id="processor-description" class="file-label"></p>
+        <label for="stretch-factor">Time stretch</label>
+        <select id="stretch-factor">
+          <option value="1">Original duration</option>
+          <option value="2">2× duration</option>
+          <option value="3">3× duration</option>
+        </select>
       </div>
       <label for="output-format">Output format</label>
       <select id="output-format">
         <option value="mp3">MP3 · playground quality</option>
         <option value="wav">WAV · short recordings only</option>
       </select>
-      <p class="file-label">Mono · 44.1 kHz · up to 180 seconds. Local uploads up to 4 MB; library sources up to 25 MB. Output up to 4 MB.</p>
+      <p id="editor-limits" class="file-label">Mono · 44.1 kHz · up to 180 seconds. Local uploads up to 4 MB; library sources up to 25 MB. Output up to 4 MB.</p>
       <button id="transform-btn" class="primary transform" type="button" disabled>
         ✦ Transform recording
       </button>
@@ -132,7 +154,7 @@
           <p>Your original is preserved. Each transformation creates a separate audio file.</p>
         </div>
       </div>
-      <div id="result-empty" class="empty-state">Your transformed voice will appear here.</div>
+      <div id="result-empty" class="empty-state">Your transformed audio will appear here.</div>
       <div id="result-ready" hidden>
         <p id="result-name" class="result-name"></p>
         <audio id="result-player" controls></audio>
