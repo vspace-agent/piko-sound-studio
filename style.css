@@ -116,3 +116,49 @@ footer { font-size: 11px; color: #9ba49b; text-align: center; margin-top: 26px; 
   box-shadow: 0 4px 16px #00000012;
   white-space: nowrap;
 }
+
+
+/* Shared Piko studio navigation */
+.piko-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px;
+  margin: 20px 0 0;
+  background: #eeefe7;
+  border: 1px solid #e0e5da;
+  border-radius: 12px;
+}
+
+.piko-nav a,
+.piko-nav a:visited {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 120px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: #496b53;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color .15s ease;
+}
+
+.piko-nav a:hover {
+  background: #dfe7dc;
+  color: #385640;
+}
+
+.piko-nav a[aria-current="page"] {
+  background: #496b53;
+  color: #fff;
+}
+
+.piko-nav a:focus-visible {
+  outline: 2px solid #496b53;
+  outline-offset: 3px;
+}
