@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piko 🐦 Sound Studio · Audio Edit</title>
-  <link rel="stylesheet" href="style.css?v=ec1cc9e143a0">
-  <script src="waveform.js" defer></script>
-  <script src="app.js?v=08547bc75209" defer></script>
+  <link rel="stylesheet" href="style.css?v=c54994386aed">
+  <script src="waveform.js?v=e33410d30f1e" defer></script>
+  <script src="source-picker.js?v=9da7ad709843" defer></script>
+  <script src="app.js?v=0a0ebe5426a7" defer></script>
 </head>
 <body>
   <main class="studio">
@@ -58,28 +59,81 @@
         <div class="actions">
           <button id="record-btn" class="primary" type="button">● Start recording</button>
           <button id="stop-btn" type="button" disabled>■ Stop</button>
-          <label class="upload-button">
-            Open audio file
-            <input id="file-input" type="file" accept="audio/*,.wav,.m4a,.mp3,.webm,.ogg">
-          </label>
         </div>
-        <div class="library-controls">
-          <h3>Audio collection</h3>
-        <label for="theme-search">Story theme</label>
-        <input id="theme-search" type="search" placeholder="Search story themes">
-        <p id="theme-search-status" class="file-label"></p>
-        <select id="library-story" disabled><option value="">Choose a story theme</option></select>
-        <label for="library-batch">Collection batch</label>
-        <select id="library-batch" disabled></select>
-        <label for="library-scene">Track</label>
-        <select id="library-scene" disabled></select>
-        <label for="library-recording">Recording</label>
-        <select id="library-recording" disabled></select>
-        <p id="library-status" class="file-label">Loading library catalogs…</p>
-        </div>
+        <details id="other-sources" class="fold">
+          <summary>Other audio sources</summary>
+<div class="source-picker">
+<label>Audio source
+<select id="sourceMode">
+<option value="collection">Lasu 🦩 Audio Collection</option>
+<option value="search">Audio Narrative Search</option>
+<option value="saved">Piko 🐦 Saved Audio</option>
+<option value="local">Local audio file</option>
+</select></label>
+
+<div id="collectionPanel" class="source-panel">
+<label>Find batch theme
+<input id="themeQuery" type="search" placeholder="Search themes"></label>
+<label>Batch theme<select id="themeSelect"></select></label>
+<label>Collection batch<select id="batchSelect"></select></label>
+<label>Prompt / track<select id="trackSelect"></select></label>
+<p id="promptPreview" class="prompt-preview" hidden></p>
+</div>
+
+<div id="searchPanel" class="source-panel" hidden>
+<div class="search-controls">
+    <label>Search music <input id="search-text" type="search" placeholder="saxophone warm autumn"></label>
+    <label>Style <select id="filter-style"><option value="">Any</option><option>jazz</option><option>classical</option><option>chamber</option><option>ambient</option></select></label>
+    <label>Instrument <select id="filter-instrument"><option value="">Any</option><option>saxophone</option><option>piano</option><option>cello</option><option>violin</option><option>guitar</option><option>bass</option><option>drums</option></select></label>
+    <label>Mood <select id="filter-mood"><option value="">Any</option><option>gentle</option><option>playful</option><option>warm</option><option>tense</option><option>romantic</option></select></label>
+    <label>Min BPM <input id="bpm-min" type="number" min="1" max="400" placeholder="Min"></label>
+    <label>Max BPM <input id="bpm-max" type="number" min="1" max="400" placeholder="Max"></label>
+  </div>
+<p id="search-count" class="muted"></p>
+<label>Matching prompt<select id="sceneSelect"></select></label>
+<p id="searchPrompt" class="prompt-preview" hidden></p>
+</div>
+
+<div id="savedPanel" class="source-panel" hidden>
+<label>Project<select id="savedProject"><option value="">Legacy recordings</option></select></label>
+<label>Saved audio folder
+<select id="savedFolder">
+<option value="processed">Processed audio</option>
+<option value="uploads">Original uploads</option>
+</select></label>
+</div>
+
+<label id="recordingField">Recording
+<select id="file"><option value="">Choose recording</option></select>
+</label>
+
+<div id="localPanel" hidden>
+<label>Local audio file
+<input id="localFile" type="file" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm">
+</label>
+</div>
+<p id="catalogStatus" class="muted" aria-live="polite"></p>
+</div>
+        </details>
         <audio id="original-player" controls hidden></audio>
         <p id="source-label" class="file-label">No recording selected yet.</p>
-        <button id="save-original" type="button" disabled>Upload original to public library</button>
+        <details id="save-settings" class="fold">
+        <summary>Project &amp; recording title</summary>
+        <label>Project
+          <select id="save-project">
+            <option value="">Create a new project</option>
+          </select>
+        </label>
+        <label id="new-project-field">New project name
+          <input id="new-project" type="text" maxlength="80" placeholder="Forest Walk">
+        </label>
+        <label>Recording title (optional)
+          <input id="recording-title" type="text" maxlength="100" placeholder="Morning Birds">
+        </label>
+        <p class="file-label">Without a title, use the recording creation timestamp. Processed files include the full processor name.</p>
+        <p id="project-status" class="file-label" role="status"></p>
+      </details>
+      <button id="save-original" type="button" disabled>Upload original to public library</button>
         <p id="original-save-status" class="file-label" role="status"></p>
       <div id="wave-editor" hidden>
         <h3>Trim audio</h3>
@@ -110,31 +164,20 @@
           <p>Explore character voices or sculpt the sound of your recording.</p>
         </div>
       </div>
-      <label for="editor-mode">Audio editor</label>
-      <select id="editor-mode">
-        <option value="voice">Trusa Voice</option>
-        <option value="soundart">SoundArt Lab</option>
-      </select>
-      <div id="voice-editor" class="editor-controls">
-        <label for="voice-list">Character voice</label>
-        <select id="voice-list" disabled>
-          <option value="">Loading voices…</option>
-        </select>
-        <p id="voice-description" class="file-label"></p>
-      </div>
-      <div id="soundart-editor" class="editor-controls" hidden>
-        <label for="processor-list">SoundArt processor</label>
-        <select id="processor-list" disabled>
-          <option value="">Choose a processor</option>
-        </select>
-        <p id="processor-description" class="file-label"></p>
+      <details id="voice-editor" class="fold editor-fold">
+        <summary>Trusa Voice <small id="voice-summary"></small></summary>
+        <div id="voice-list" class="choice-grid" role="radiogroup" aria-label="Character voice"></div>
+      </details>
+      <details id="soundart-editor" class="fold editor-fold">
+        <summary>SoundArt Lab <small id="processor-summary"></small></summary>
+        <div id="processor-list" class="choice-grid" role="radiogroup" aria-label="SoundArt processor"></div>
         <label for="stretch-factor">Time stretch</label>
         <select id="stretch-factor">
           <option value="1">Original duration</option>
           <option value="2">2× duration</option>
           <option value="3">3× duration</option>
         </select>
-      </div>
+      </details>
       <label for="output-format">Output format</label>
       <select id="output-format">
         <option value="mp3">MP3 · playground quality</option>

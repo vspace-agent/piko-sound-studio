@@ -168,3 +168,51 @@ footer { font-size: 11px; color: #9ba49b; text-align: center; margin-top: 26px; 
 .editor-controls[hidden] { display: none !important; }
 .editor-controls select { width: 100%; }
 #editor-mode { width: 100%; font-weight: 600; }
+
+
+/* Compact field-recording interface */
+[hidden] { display: none !important; }
+.fold {
+  border: 1px solid #dce3d8;
+  border-radius: 12px;
+  margin: 12px 0;
+  background: #fffefa;
+}
+.fold > summary {
+  cursor: pointer;
+  padding: 16px;
+  min-height: 48px;
+  box-sizing: border-box;
+  font-weight: 600;
+  color: #496b53;
+}
+.fold > summary small {
+  display: block;
+  margin: 5px 0 0 18px;
+  font-weight: 400;
+  color: #657968;
+}
+.fold > :not(summary) { margin: 12px 14px; }
+.choice-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid #dce3d8;
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  min-height: 52px;
+  box-sizing: border-box;
+}
+.choice-card input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: #496b53; }
+.choice-card strong, .choice-card small { display: block; }
+.choice-card small { margin-top: 6px; line-height: 1.45; color: #657968; }
+.choice-card:has(input:checked) { background: #edf3e9; border-color: #496b53; }
+.source-picker, .source-panel, .search-controls { display: grid; gap: 12px; }
+.prompt-preview { white-space: pre-wrap; background: #edf3e9; padding: 12px; border-radius: 8px; }
+@media (max-width: 620px) {
+  .choice-grid { grid-template-columns: 1fr; }
+  .fold select, .fold input:not([type=radio]) { font-size: 16px; }
+  .recorder .actions button { min-height: 48px; }
+}

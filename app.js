@@ -2,10 +2,6 @@ const API = "https://audioeditcloud.vercel.app";
 const ROOT = "https://raw.githubusercontent.com/asopozala-prog/mushroom-audio-narrative-library-";
 const DAYS = "monday tuesday wednesday thursday friday saturday sunday".split(" ");
 const $ = id => document.getElementById(id);
-let batches = [];
-const batchSelect = $("library-story");
-const themeSearch = $("theme-search");
-const themeSearchStatus = $("theme-search-status");
 let source = null, selectedVoice = null, recorder = null, stream = null;
 let editorMode = "voice", selectedProcessor = null;
 let voiceCatalog = [], processorCatalog = [];
@@ -14,6 +10,10 @@ let sourceUrl = null, resultUrl = null, timer = null, busy = false;
 
 let resultBlob = null;
 let resultFilename = "";
+let resultProcessorName = "";
+let resultCreatedAt = null;
+let resultExtension = "";
+
 let deviceToken = localStorage.getItem("piko-device-token") || "";
 let paired = false, pairingBusy = false, saving = false;
 
@@ -26,20 +26,34 @@ function message(text, error = false) {
 function updateButtons() {
   const ready = editorMode === "voice" ? !!selectedVoice : !!selectedProcessor && paired;
   $("transform-btn").disabled = !source || !waveform.selection || !ready || !!recorder || busy;
-  $("editor-mode").disabled = busy;
-  $("voice-list").disabled = busy || !voiceCatalog.length;
-  $("processor-list").disabled = busy || !processorCatalog.length;
   $("stretch-factor").disabled = busy;
   $("output-format").disabled = busy;
   $("record-btn").disabled = !!recorder || busy;
-  $("file-input").disabled = !!recorder || busy;
+  for (const input of document.querySelectorAll(".source-picker input, .source-picker select"))
+    input.disabled = !!recorder || busy || saving;
+  for (const input of document.querySelectorAll(".choice-card input"))
+    input.disabled = busy;
   $("save-original").disabled = !paired || !source?.file || !!recorder || busy || saving;
   $("save-processed").disabled = !paired || !resultBlob || busy || saving;
 }
 function setSource(next) {
   if (sourceUrl) URL.revokeObjectURL(sourceUrl);
   sourceUrl = next.file ? URL.createObjectURL(next.file) : null;
-  source = next;
+  source = {...next, createdAt: next.createdAt || new Date()};
+  $("recording-title").value = "";
+  if (resultUrl) URL.revokeObjectURL(resultUrl);
+  resultUrl = null;
+  resultBlob = null;
+  resultFilename = "";
+  resultProcessorName = "";
+  resultCreatedAt = null;
+  resultExtension = "";
+  $("result-player").removeAttribute("src");
+  $("result-ready").hidden = true;
+  $("result-empty").hidden = false;
+  $("processed-save-status").textContent = "";
+
+
   $("original-save-status").textContent = "";
   $("original-player").src = sourceUrl || next.url;
   $("original-player").hidden = false;
@@ -47,117 +61,21 @@ function setSource(next) {
   waveform.load(next);
   updateButtons();
 }
-function options(id, items, placeholder) {
-  const select = $(id);
-  select.replaceChildren(new Option(placeholder, ""));
-  items.forEach((item, index) => select.add(new Option(item, String(index))));
-  select.disabled = !items.length;
-}
-function selected(id, items) {
-  const value = $(id).value;
-  return value === "" ? null : items[Number(value)];
-}
-function themeKey(batch) {
-  return batch.theme || `untitled:${batch.id}`;
-}
-
-function renderThemeOptions(query = "") {
-  const previous = batchSelect.value;
-  const keywords = query.toLowerCase().trim().split(/\\s+/).filter(Boolean);
-  const themes = new Map();
-
-  for (const batch of batches) {
-    const key = themeKey(batch);
-    if (!themes.has(key)) themes.set(key, batch);
-  }
-
-  batchSelect.replaceChildren(new Option("Choose a story theme", ""));
-  let matches = 0;
-
-  for (const [key, batch] of [...themes.entries()].sort(
-    (a, b) => a[0].localeCompare(b[0])
-  )) {
-    const name = batch.theme
-      ? batch.theme.replaceAll("_", " ")
-      : `Untitled batch · ${batch.id.replace("studio_batch_", "").slice(0, 8)}`;
-
-    const searchable = `${name} ${key}`.toLowerCase();
-    if (!keywords.every(word => searchable.includes(word))) continue;
-
-    batchSelect.add(new Option(name, key));
-    matches += 1;
-  }
-
-  batchSelect.disabled = matches === 0;
-  themeSearchStatus.textContent = `${matches} of ${themes.size} themes`;
-  if ([...batchSelect.options].some(option => option.value === previous)) {
-    batchSelect.value = previous;
-  } else {
-    batchSelect.value = "";
-  }
-}
-
-themeSearch.addEventListener("input", () => {
-  const previous = batchSelect.value;
-  renderThemeOptions(themeSearch.value);
-
-  if (batchSelect.value !== previous) {
-    batchSelect.dispatchEvent(new Event("change"));
+const sourcePicker = createPikoSourcePicker(next => {
+  if (recorder || busy || saving) return;
+  if (!next) return;
+  setSource({...next, name: next.name || next.file?.name || "Recording"});
+  $("other-sources").open = false;
+  message("Audio source selected.");
+});
+let sourcesLoaded = false;
+$("other-sources").addEventListener("toggle", () => {
+  if ($("other-sources").open && !sourcesLoaded) {
+    sourcesLoaded = true;
+    sourcePicker.load();
   }
 });
 
-
-async function loadCatalogs() {
-  try {
-    const response = await fetch(API + "/api/audio/batches");
-    if (!response.ok) throw Error("Collection unavailable: HTTP " + response.status);
-    const data = await response.json();
-    if (!Array.isArray(data.batches)) throw Error("Invalid collection response.");
-    batches = data.batches;
-    renderThemeOptions(themeSearch.value);
-    $("library-status").textContent =
-      `${batches.length} batches · ${batches.reduce((n, b) => n + b.recording_count, 0)} recordings`;
-  } catch (e) {
-    $("library-status").textContent = e.message;
-  }
-}
-function matchingBatches() {
-  return batches.filter(b => themeKey(b) === batchSelect.value);
-}
-function scenes() {
-  return selected("library-batch", matchingBatches())?.tracks || [];
-}
-function recordings() {
-  return selected("library-scene", scenes())?.recordings || [];
-}
-batchSelect.onchange = () => {
-  options("library-batch", matchingBatches().map(b =>
-    `${b.route === "turbo" ? "Turbo" : "SFT+LM"} · ${b.id} · ${b.recording_count} recordings`
-  ), "Choose collection batch");
-  options("library-scene", [], "Choose track");
-  options("library-recording", [], "Choose recording");
-};
-$("library-batch").onchange = () => {
-  options("library-scene", scenes().map(t => t.name.replaceAll("_", " ")), "Choose track");
-  options("library-recording", [], "Choose recording");
-};
-$("library-scene").onchange = () => {
-  options("library-recording", recordings().map((r, i) =>
-    `${i + 1} · ${r.path.split("/").pop()}`), "Choose recording");
-};
-$("library-recording").onchange = () => {
-  const r = selected("library-recording", recordings());
-  if (!r) return;
-  const url = r.url;
-  if (typeof url !== "string" ||
-      !DAYS.some(day => url.startsWith(ROOT + day + "/main/")) ||
-      !url.endsWith(".flac")) {
-    message("Invalid library audio URL.", true);
-    return;
-  }
-  setSource({url, name: r.path.split("/").pop()});
-  message("Collection recording selected.");
-};
 async function microphones() {
   if (!navigator.mediaDevices) return;
   const devices = await navigator.mediaDevices.enumerateDevices();
@@ -188,7 +106,7 @@ $("record-btn").onclick = async () => {
       $("stop-btn").disabled = true;
       $("record-dot").classList.remove("active");
       $("record-state").textContent = "Ready to record";
-      setSource({file, name: file.name});
+      setSource({file, name: file.name, createdAt: new Date(started)});
       message("Microphone recording ready.");
     };
     recorder.start(250);
@@ -213,15 +131,34 @@ $("record-btn").onclick = async () => {
 $("stop-btn").onclick = () => {
   if (recorder?.state === "recording") recorder.stop();
 };
-$("file-input").onchange = () => {
-  const file = $("file-input").files[0];
-  if (file) setSource({file, name: file.name});
-};
 function fillEditorOptions(id, items, placeholder, label) {
-  const select = $(id);
-  select.replaceChildren(new Option(placeholder, ""));
+  const container = $(id);
+  container.replaceChildren();
+  const soundart = id === "processor-list";
   for (const item of items) {
-    select.add(new Option(label(item), item.id));
+    const card = document.createElement("label");
+    card.className = "choice-card";
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = id;
+    radio.value = item.id;
+    radio.checked = item.id === (soundart ? selectedProcessor : selectedVoice);
+    const copy = document.createElement("span");
+    const title = document.createElement("strong");
+    title.textContent = label(item);
+    const description = document.createElement("small");
+    description.textContent = item.description || item.notes || "";
+    copy.append(title, description);
+    card.append(radio, copy);
+    container.append(card);
+    radio.addEventListener("change", () => {
+      if (busy) return;
+      editorMode = soundart ? "soundart" : "voice";
+      if (soundart) selectedProcessor = item.id;
+      else selectedVoice = item.id;
+      $(soundart ? "processor-summary" : "voice-summary").textContent = label(item);
+      updateEditor();
+    });
   }
 }
 async function loadVoices() {
@@ -237,12 +174,6 @@ async function loadVoices() {
     updateButtons();
   }
 }
-$("voice-list").onchange = () => {
-  selectedVoice = $("voice-list").value || null;
-  $("voice-description").textContent =
-    voiceCatalog.find(v => v.id === selectedVoice)?.notes || "";
-  updateButtons();
-};
 async function loadProcessors() {
   if (processorCatalog.length) return;
   if (processorLoad) return processorLoad;
@@ -262,23 +193,27 @@ async function loadProcessors() {
   })();
   return processorLoad;
 }
-$("processor-list").onchange = () => {
-  selectedProcessor = $("processor-list").value || null;
-  $("processor-description").textContent =
-    processorCatalog.find(p => p.id === selectedProcessor)?.description || "";
-  updateButtons();
-};
-$("editor-mode").onchange = () => {
-  editorMode = $("editor-mode").value;
+function updateEditor() {
   const soundart = editorMode === "soundart";
-  $("voice-editor").hidden = soundart;
-  $("soundart-editor").hidden = !soundart;
   $("editor-limits").textContent = soundart
-    ? "Mono · 44.1 kHz · selections up to 120 seconds. Output up to 4 MB. Use MP3 for longer results."
-    : "Mono · 44.1 kHz · up to 180 seconds. Local uploads up to 4 MB; library sources up to 25 MB. Output up to 4 MB.";
-  if (soundart) loadProcessors();
+    ? "Selections up to 120 seconds · output up to 4 MB."
+    : "Selections up to 180 seconds · output up to 4 MB.";
   updateButtons();
-};
+}
+for (const [id, other, mode] of [
+  ["voice-editor", "soundart-editor", "voice"],
+  ["soundart-editor", "voice-editor", "soundart"]
+]) {
+  $(id).addEventListener("toggle", () => {
+    if (!$(id).open) return;
+    if (busy) { $(id).open = false; return; }
+    $(other).open = false;
+    editorMode = mode;
+    if (mode === "soundart") loadProcessors();
+    updateEditor();
+  });
+}
+
 $("transform-btn").onclick = async () => {
   const soundart = editorMode === "soundart";
   const choice = soundart ? selectedProcessor : selectedVoice;
@@ -335,12 +270,19 @@ $("transform-btn").onclick = async () => {
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = URL.createObjectURL(blob);
     $("result-player").src = resultUrl;
-    $("result-name").textContent = soundart
-      ? `SoundArt: ${processorCatalog.find(p => p.id === choice)?.title || choice} · ${params.get("stretch")}×`
-      : `Voice: ${voice}`;
+    const processor = processorCatalog.find(p => p.id === choice);
+    const character = voiceCatalog.find(v => v.id === choice);
+    resultProcessorName = soundart
+      ? [processor?.processor, processor?.title].filter(Boolean).join(" - ")
+      : character?.name || choice;
+    if (soundart && params.get("stretch") !== "1")
+      resultProcessorName += " - " + params.get("stretch") + "x";
+    resultCreatedAt = input.createdAt;
+    resultExtension = format;
+    $("result-name").textContent = resultProcessorName;
     $("download-link").href = resultUrl;
-    $("download-link").download = `${input.name.replace(/\.[^.]+$/, "")}__${soundart ? "soundart_" + choice + "_" + params.get("stretch") + "x" : voice}.${format}`;
-    resultFilename = $("download-link").download;
+    resultFilename = namedRecording(resultCreatedAt, resultProcessorName, format);
+    $("download-link").download = resultFilename;
     $("result-empty").hidden = true;
     $("result-ready").hidden = false;
     message("Transformation ready. Listen or save your audio.");
@@ -439,11 +381,79 @@ $("unpair-btn").onclick = () => {
   renderPairing("Disconnected on this browser.");
 };
 
+const PROJECT_API = "https://api.github.com/repos/asopozala-prog/Piko_Sound_Studio/contents/projects?ref=main";
+let projectsLoaded = false;
+
+function timestampName(date) {
+  const d = new Date(date || Date.now());
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+}
+
+function cleanTitle(value) {
+  return value.trim().replace(/[^A-Za-z0-9 _-]+/g, "_").replace(/^[ _-]+|[ _-]+$/g, "");
+}
+
+function namedRecording(date, processor, extension) {
+  const title = cleanTitle($("recording-title").value) || timestampName(date);
+  return `${title}${processor ? " - " + cleanTitle(processor) : ""}.${extension}`;
+}
+
+function currentProject() {
+  const project = ($("save-project").value || $("new-project").value).trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/.test(project))
+    throw Error("Choose a project or enter a new project name using letters, numbers, spaces, underscores or hyphens.");
+  return project;
+}
+
+async function refreshProjects(preferred) {
+  const select = $("save-project");
+  const previous = preferred || select.value;
+  try {
+    const response = await fetch(PROJECT_API, {cache:"no-store"});
+    if (!response.ok && response.status !== 404)
+      throw Error("Project listing unavailable.");
+    const entries = response.status === 404 ? [] : await response.json();
+    select.replaceChildren(new Option("Create a new project", ""));
+    for (const item of entries.filter(x => x.type === "dir"))
+      select.add(new Option(item.name, item.name));
+    if (previous && [...select.options].some(o => o.value === previous))
+      select.value = previous;
+    $("new-project-field").hidden = !!select.value;
+    projectsLoaded = true;
+    $("project-status").textContent = "";
+  } catch (error) {
+    $("project-status").textContent = error.message;
+  }
+}
+
+$("save-settings").addEventListener("toggle", () => {
+  if ($("save-settings").open && !projectsLoaded) refreshProjects();
+});
+$("save-project").addEventListener("change", () => {
+  $("new-project-field").hidden = !!$("save-project").value;
+});
+$("recording-title").addEventListener("input", () => {
+  if (resultBlob && resultExtension) {
+    resultFilename = namedRecording(resultCreatedAt, resultProcessorName, resultExtension);
+    $("download-link").download = resultFilename;
+  }
+});
+
 async function saveToLibrary(blob, filename, folder, statusId) {
   if (!paired || !blob || saving) return;
   const status = $(statusId);
   if (blob.size > 4000000) {
     status.textContent = "Audio exceeds the 4 MB upload limit.";
+    return;
+  }
+  let project;
+  try {
+    project = currentProject();
+  } catch (error) {
+    $("save-settings").open = true;
+    $("project-status").textContent = error.message;
+    status.textContent = error.message;
     return;
   }
   if (!window.confirm("Publish this audio and its filename to Piko's public GitHub library? Anyone can access it.")) return;
@@ -453,7 +463,7 @@ async function saveToLibrary(blob, filename, folder, statusId) {
   $("unpair-btn").disabled = true;
   status.textContent = "Saving to public library…";
   try {
-    const params = new URLSearchParams({folder, filename});
+    const params = new URLSearchParams({folder, filename, project});
     const response = await fetch(API + "/api/storage/save?" + params, {
       method: "POST",
       headers: {
@@ -474,6 +484,7 @@ async function saveToLibrary(blob, filename, folder, statusId) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     status.append(link);
+    await refreshProjects(project);
   } catch (e) {
     status.textContent = e.message;
   } finally {
@@ -484,13 +495,20 @@ async function saveToLibrary(blob, filename, folder, statusId) {
 }
 
 $("save-original").onclick = () => {
-  if (source?.file) saveToLibrary(source.file, source.name, "uploads", "original-save-status");
+  if (source?.file) {
+    const extension = source.name.split(".").pop().toLowerCase();
+    saveToLibrary(source.file, namedRecording(source.createdAt, "", extension),
+      "uploads", "original-save-status");
+  }
 };
 $("save-processed").onclick = () => {
-  saveToLibrary(resultBlob, resultFilename, "processed", "processed-save-status");
+  if (resultBlob) {
+    resultFilename = namedRecording(resultCreatedAt, resultProcessorName, resultExtension);
+    saveToLibrary(resultBlob, resultFilename, "processed", "processed-save-status");
+  }
 };
 
 checkPairing();
 microphones().catch(() => {});
-loadCatalogs();
+
 loadVoices();
