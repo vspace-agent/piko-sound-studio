@@ -12,7 +12,62 @@ function validLibraryURL(url){
   } catch { return false; }
 }
 
+
+const PIKO_RECORD_ROOT = "https://raw.githubusercontent.com/asopozala-prog/Piko_Sound_Studio/main/";
+const PIKO_TREE_API = "https://api.github.com/repos/asopozala-prog/Piko_Sound_Studio/git/trees/main?recursive=1";
+
+function pikoRecording(path) {
+  if (typeof path !== "string" ||
+      !/^(?:projects\/[A-Za-z0-9][A-Za-z0-9 _-]{0,79}\/)?(?:uploads|processed)\/[A-Za-z0-9 _-]+\.(?:wav|mp3|flac|webm|ogg|m4a|aac|mp4)$/.test(path))
+    throw new Error("Unsupported Piko recording path.");
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  const url = PIKO_RECORD_ROOT + encoded;
+  if (!validLibraryURL(url)) throw new Error("Unsupported Piko recording source.");
+  const parts = path.split("/");
+  return {
+    id: "piko:" + encoded,
+    path,
+    url,
+    name: parts.at(-1),
+    project: parts.length === 4 ? parts[1] : null,
+    kind: parts.at(-2) === "uploads" ? "Original" : "Processed"
+  };
+}
+
+async function listPikoRecordings() {
+  const response = await fetch(PIKO_TREE_API, {cache: "no-store"});
+  if (!response.ok) throw new Error("Piko library unavailable. Try again.");
+  const catalog = await response.json();
+  if (catalog.truncated !== false || !Array.isArray(catalog.tree))
+    throw new Error("Piko library listing is incomplete.");
+  const recordings = [];
+  for (const entry of catalog.tree) {
+    if (entry.type !== "blob") continue;
+    try {
+      recordings.push(pikoRecording(entry.path));
+    } catch {
+      // Ignore documentation and files outside the supported audio paths.
+    }
+  }
+  return recordings;
+}
+
+async function resolvePikoRecording(id) {
+  let recording;
+  try {
+    recording = pikoRecording(id.slice(5).split("/").map(decodeURIComponent).join("/"));
+    if (recording.id !== id) throw new Error("Invalid ID");
+  } catch {
+    throw new Error("Invalid Piko audio ID. Copy it again from Record Library.");
+  }
+  const response = await fetch(recording.url, {method: "HEAD", cache: "no-store"});
+  if (response.status === 404) throw new Error("Piko recording no longer exists.");
+  if (!response.ok) throw new Error("Piko recording unavailable. Try again.");
+  return recording;
+}
+
 async function resolveAudioRecording(id) {
+    if (typeof id === "string" && id.startsWith("piko:")) return resolvePikoRecording(id);
     // Match the Audio Narrative Library's archive order and first-ID precedence.
     const repos = ["mushroom-audio-narrative-library",
       ...["monday", "tuesday", "wednesday", "thursday",

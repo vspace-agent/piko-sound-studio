@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piko Record Library</title>
+<link rel="stylesheet" href="style.css?v=1ccde927eefd">
+<script src="audio-id.js?v=f7db2010379c" defer></script>
+<script src="record-library.js?v=2794f474c75e" defer></script>
+</head>
+<body>
+<main class="studio">
+<header class="masthead">
+<p class="eyebrow">MUSHROOM HOUSE · SOUND STUDIO</p>
+<h1>Piko 🐦 Record Library<span class="period">.</span></h1>
+<p>Explore your projects, listen to saved recordings and copy their audio IDs.</p>
+<nav class="piko-nav" aria-label="Studio navigation">
+<a href="index.html">Audio Edit</a>
+<a href="visual-analyzer.html">Visual Analyzer</a>
+<a href="record-library.html" aria-current="page">Record Library</a>
+</nav>
+</header>
+<section class="panel">
+<div class="library-toolbar">
+<h2>Saved recordings</h2>
+<button id="library-refresh" type="button">Refresh</button>
+</div>
+<p id="library-status" class="status" role="status" aria-live="polite">Loading recordings…</p>
+<div id="library-projects"></div>
+</section>
+</main>
+</body>
+</html>
