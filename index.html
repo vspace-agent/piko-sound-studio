@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piko 🐦 Sound Studio · Audio Edit</title>
-  <link rel="stylesheet" href="style.css?v=0224deb13bec">
+  <link rel="stylesheet" href="style.css?v=e8be1f1209b9">
   <script src="waveform.js?v=bcd87826c999" defer></script>
-  <script src="source-picker.js?v=9da7ad709843" defer></script>
-  <script src="app.js?v=6a717c3d0241" defer></script>
+  <script src="audio-id.js?v=d3e925648d33" defer></script>
+  <script src="app.js?v=0362dc0b70ce" defer></script>
 </head>
 <body>
   <main class="studio">
@@ -51,63 +51,11 @@
       <div class="recorder">
         <div class="record-control">
           <button id="record-btn" class="primary" type="button">● Record</button>
-          <span id="timer" class="timer" aria-label="Recording duration">00:00</span>
+          <button id="upload-btn" type="button">↑ Upload</button>
+          <button id="paste-audio-btn" type="button">Paste audio ID</button>
+          <input id="audio-upload" type="file" accept="audio/*,.flac,.m4a,.webm,.ogg,.mp4" hidden>
         </div>
-        <details id="other-sources" class="fold">
-          <summary>Other audio sources</summary>
-<div class="source-picker">
-<label>Audio source
-<select id="sourceMode">
-<option value="collection">Lasu 🦩 Audio Collection</option>
-<option value="search">Audio Narrative Search</option>
-<option value="saved">Piko 🐦 Saved Audio</option>
-<option value="local">Local audio file</option>
-</select></label>
-
-<div id="collectionPanel" class="source-panel">
-<label>Find batch theme
-<input id="themeQuery" type="search" placeholder="Search themes"></label>
-<label>Batch theme<select id="themeSelect"></select></label>
-<label>Collection batch<select id="batchSelect"></select></label>
-<label>Prompt / track<select id="trackSelect"></select></label>
-<p id="promptPreview" class="prompt-preview" hidden></p>
-</div>
-
-<div id="searchPanel" class="source-panel" hidden>
-<div class="search-controls">
-    <label>Search music <input id="search-text" type="search" placeholder="saxophone warm autumn"></label>
-    <label>Style <select id="filter-style"><option value="">Any</option><option>jazz</option><option>classical</option><option>chamber</option><option>ambient</option></select></label>
-    <label>Instrument <select id="filter-instrument"><option value="">Any</option><option>saxophone</option><option>piano</option><option>cello</option><option>violin</option><option>guitar</option><option>bass</option><option>drums</option></select></label>
-    <label>Mood <select id="filter-mood"><option value="">Any</option><option>gentle</option><option>playful</option><option>warm</option><option>tense</option><option>romantic</option></select></label>
-    <label>Min BPM <input id="bpm-min" type="number" min="1" max="400" placeholder="Min"></label>
-    <label>Max BPM <input id="bpm-max" type="number" min="1" max="400" placeholder="Max"></label>
-  </div>
-<p id="search-count" class="muted"></p>
-<label>Matching prompt<select id="sceneSelect"></select></label>
-<p id="searchPrompt" class="prompt-preview" hidden></p>
-</div>
-
-<div id="savedPanel" class="source-panel" hidden>
-<label>Project<select id="savedProject"><option value="">Legacy recordings</option></select></label>
-<label>Saved audio folder
-<select id="savedFolder">
-<option value="processed">Processed audio</option>
-<option value="uploads">Original uploads</option>
-</select></label>
-</div>
-
-<label id="recordingField">Recording
-<select id="file"><option value="">Choose recording</option></select>
-</label>
-
-<div id="localPanel" hidden>
-<label>Local audio file
-<input id="localFile" type="file" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm">
-</label>
-</div>
-<p id="catalogStatus" class="muted" aria-live="polite"></p>
-</div>
-        </details>
+        <span id="timer" class="timer input-timer" aria-label="Recording duration" hidden>00:00</span>
         <div id="wave-editor" hidden>
           <div class="wave-transport">
             <button id="trim-play" class="primary" type="button" aria-label="Play" disabled>▶</button>

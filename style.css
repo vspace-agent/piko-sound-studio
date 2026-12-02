@@ -289,3 +289,25 @@ footer { font-size: 11px; color: #9ba49b; text-align: center; margin-top: 26px; 
   #trim-play { margin-top: 42px; }
   #trim-reset { min-height: 44px; }
 }
+
+/* Three direct audio inputs */
+.record-control {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.record-control button,
+.record-control #record-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 6px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.input-timer {
+  display: block;
+  text-align: center;
+  margin: 8px 0;
+}

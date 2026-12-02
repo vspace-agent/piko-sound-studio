@@ -8,7 +8,7 @@ let voiceCatalog = [], processorCatalog = [];
 let processorLoad = null;
 let sourceUrl = null, resultUrl = null, timer = null, busy = false;
 
-let recordingPending = false;
+let recordingPending = false, pastePending = false;
 let resultBlob = null;
 let resultFilename = "";
 let resultProcessorName = "";
@@ -27,19 +27,20 @@ function message(text, error = false) {
   $("status").classList.toggle("error", error);
 }
 function updateButtons() {
-  waveform.setLocked(recordingPending || !!recorder || busy);
+  waveform.setLocked(recordingPending || !!recorder || busy || pastePending);
 
   const ready = editorMode === "voice" ? !!selectedVoice : !!selectedProcessor && paired;
-  $("transform-btn").disabled = !source || !waveform.selection || !ready || recordingPending || !!recorder || busy;
+  $("transform-btn").disabled = !source || !waveform.selection || !ready || recordingPending || !!recorder || busy || pastePending;
   $("stretch-factor").disabled = busy;
   $("output-format").disabled = busy;
-  $("record-btn").disabled = recordingPending || busy || saving || (!!recorder && recorder.state !== "recording");
-  for (const input of document.querySelectorAll(".source-picker input, .source-picker select"))
-    input.disabled = recordingPending || !!recorder || busy || saving;
+  $("record-btn").disabled = recordingPending || pastePending || busy || saving || (!!recorder && recorder.state !== "recording");
+  for (const id of ["upload-btn", "paste-audio-btn", "audio-upload"])
+    $(id).disabled = inputUnavailable();
+  $("timer").hidden = !recorder;
   for (const input of document.querySelectorAll(".choice-card input"))
     input.disabled = busy;
-  $("save-original").disabled = !paired || !source?.file || recordingPending || !!recorder || busy || saving;
-  $("save-processed").disabled = !paired || !resultBlob || busy || saving;
+  $("save-original").disabled = !paired || !source?.file || recordingPending || !!recorder || busy || saving || pastePending;
+  $("save-processed").disabled = !paired || !resultBlob || busy || saving || pastePending;
 }
 function setSource(next) {
   if (sourceUrl) URL.revokeObjectURL(sourceUrl);
@@ -72,20 +73,50 @@ function setSource(next) {
   waveform.load(next);
   updateButtons();
 }
-const sourcePicker = createPikoSourcePicker(next => {
-  if (recordingPending || recorder || busy || saving) return;
-  if (!next) return;
-  setSource({...next, name: next.name || next.file?.name || "Recording"});
-  $("other-sources").open = false;
-  message("Audio source selected.");
-});
-let sourcesLoaded = false;
-$("other-sources").addEventListener("toggle", () => {
-  if ($("other-sources").open && !sourcesLoaded) {
-    sourcesLoaded = true;
-    sourcePicker.load();
+function inputUnavailable() {
+  return recordingPending || !!recorder || busy || saving || pastePending;
+}
+
+$("upload-btn").onclick = () => {
+  if (!inputUnavailable()) $("audio-upload").click();
+};
+
+$("audio-upload").onchange = () => {
+  const file = $("audio-upload").files[0];
+  $("audio-upload").value = "";
+  if (!file || inputUnavailable()) return;
+  if (file.size > 25000000) {
+    message("Choose an audio file smaller than 25 MB.", true);
+    return;
   }
-});
+  setSource({file, name: file.name});
+  message("");
+};
+
+$("paste-audio-btn").onclick = async () => {
+  if (inputUnavailable()) return;
+  pastePending = true;
+  updateButtons();
+  try {
+    let id;
+    try {
+      id = (await navigator.clipboard.readText()).trim();
+    } catch {
+      throw new Error("Allow clipboard access and try again.");
+    }
+    if (!id || id.length > 1024)
+      throw new Error("Copy an audio ID from the Audio Narrative Library first.");
+    message("Finding recording…");
+    const recording = await resolveAudioRecording(id);
+    setSource(recording);
+    message("");
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    pastePending = false;
+    updateButtons();
+  }
+};
 
 const MAX_RECORD_SECONDS = 1200;
 $("record-btn").onclick = async () => {
@@ -94,7 +125,7 @@ $("record-btn").onclick = async () => {
     updateButtons();
     return;
   }
-  if (recordingPending || recorder || busy || saving) return;
+  if (inputUnavailable()) return;
   recordingPending = true;
   updateButtons();
   try {
