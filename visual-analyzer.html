@@ -71,6 +71,21 @@ input,select{min-width:0;font-size:16px}
 .prompt-preview{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5ed;border:1px solid #d9e2d7;border-radius:9px;padding:13px;font-size:13px}
 #catalogStatus{font-size:12px;overflow-wrap:anywhere}
 @media(max-width:620px){.source-picker{width:100%}}
+
+.fields > .record-control { grid-column:1/-1; margin:4px 0; align-items:stretch; }
+.fields > .record-control button {
+  grid-column:auto; margin:0; padding:10px 6px;
+  min-height:48px; font-size:14px;
+}
+.fields > .record-control button:not(.primary):not(.recording) {
+  background:#fdfefa; color:#3d5546; border:1px solid #d9ded4;
+}
+.fields > .input-timer { grid-column:1/-1; }
+.fields > .file-label { margin:0; overflow-wrap:anywhere; }
+.fields > .file-label:empty { display:none; }
+.fields > label { min-width:0; }
+.fields > label input { box-sizing:border-box; }
+
 </style>
 </head>
 <body>
@@ -87,59 +102,16 @@ input,select{min-width:0;font-size:16px}
 <h2>1 · Choose music</h2>
 <div class="fields">
 
-<div class="source-picker">
-<label>Audio source
-<select id="sourceMode">
-<option value="collection">Lasu 🦩 Audio Collection</option>
-<option value="search">Audio Narrative Search</option>
-<option value="saved">Piko 🐦 Saved Audio</option>
-<option value="local">Local audio file</option>
-</select></label>
-
-<div id="collectionPanel" class="source-panel">
-<label>Find batch theme
-<input id="themeQuery" type="search" placeholder="Search themes"></label>
-<label>Batch theme<select id="themeSelect"></select></label>
-<label>Collection batch<select id="batchSelect"></select></label>
-<label>Prompt / track<select id="trackSelect"></select></label>
-<p id="promptPreview" class="prompt-preview" hidden></p>
-</div>
-
-<div id="searchPanel" class="source-panel" hidden>
-<div class="search-controls">
-    <label>Search music <input id="search-text" type="search" placeholder="saxophone warm autumn"></label>
-    <label>Style <select id="filter-style"><option value="">Any</option><option>jazz</option><option>classical</option><option>chamber</option><option>ambient</option></select></label>
-    <label>Instrument <select id="filter-instrument"><option value="">Any</option><option>saxophone</option><option>piano</option><option>cello</option><option>violin</option><option>guitar</option><option>bass</option><option>drums</option></select></label>
-    <label>Mood <select id="filter-mood"><option value="">Any</option><option>gentle</option><option>playful</option><option>warm</option><option>tense</option><option>romantic</option></select></label>
-    <label>Min BPM <input id="bpm-min" type="number" min="1" max="400" placeholder="Min"></label>
-    <label>Max BPM <input id="bpm-max" type="number" min="1" max="400" placeholder="Max"></label>
-  </div>
-<p id="search-count" class="muted"></p>
-<label>Matching prompt<select id="sceneSelect"></select></label>
-<p id="searchPrompt" class="prompt-preview" hidden></p>
-</div>
-
-<div id="savedPanel" class="source-panel" hidden>
-<label>Project<select id="savedProject"><option value="">Legacy recordings</option></select></label>
-<label>Saved audio folder
-<select id="savedFolder">
-<option value="processed">Processed audio</option>
-<option value="uploads">Original uploads</option>
-</select></label>
-</div>
-
-<label id="recordingField">Recording
-<select id="file"><option value="">Choose recording</option></select>
-</label>
-
-<div id="localPanel" hidden>
-<label>Local audio file
-<input id="localFile" type="file" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm">
-</label>
-</div>
-<p id="catalogStatus" class="muted" aria-live="polite"></p>
-</div>
-<p>Local uploads: up to 4 MB. Analysis interval: up to 20 minutes.</p>
+<div class="record-control">
+          <button id="record-btn" class="primary" type="button">● Record</button>
+          <button id="upload-btn" type="button">↑ Upload</button>
+          <button id="paste-audio-btn" type="button">Paste audio ID</button>
+          <input id="audio-upload" type="file" accept="audio/*,.flac,.m4a,.webm,.ogg,.mp4" hidden>
+        </div>
+        <span id="timer" class="timer input-timer" aria-label="Recording duration" hidden>00:00</span>
+<p id="source-label" class="file-label">No recording selected yet.</p>
+<p id="input-status" class="file-label" role="status"></p>
+<p class="file-label">Local audio: up to 4 MB for cloud analysis. Analysis interval: up to 20 minutes.</p>
 <label>Start (seconds)<input id="start" type="number" min="0" step=".1" value="0"></label>
 <label>End (seconds)<input id="end" type="number" min=".1" step="any" value=""></label>
 <button id="analyze">Analyze</button>
@@ -179,7 +151,7 @@ input,select{min-width:0;font-size:16px}
 </div>
 </section>
 </main>
-<script src="source-picker.js?v=9da7ad709843"></script>
+<script src="audio-id.js?v=d3e925648d33"></script>
 <script>
 const $=id=>document.getElementById(id);
 let data=null, values=null;
@@ -261,18 +233,6 @@ let selectedSource=null;
 let localAudioURL=null;
 
 
-function validLibraryURL(url){
-  try {
-    const u = new URL(url);
-    const path = decodeURIComponent(u.pathname);
-    if(u.origin !== "https://raw.githubusercontent.com" ||
-       u.search || u.hash || u.username || u.password ||
-       /%2f|%5c/i.test(u.pathname) ||
-       /(?:^|\/)(?:\.|\.\.)(?:\/|$)/.test(decodeURIComponent(url))) return false;
-    return /^\/asopozala-prog\/(?:mushroom-audio-narrative-library(?:-(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))?\/main\/[A-Za-z0-9_./-]+\.flac|Piko_Sound_Studio\/main\/(?:projects\/[A-Za-z0-9][A-Za-z0-9 _-]{0,79}\/)?(?:uploads|processed)\/[A-Za-z0-9 _-]+\.(?:wav|mp3|flac|webm|ogg|m4a|aac|mp4))$/.test(path);
-  } catch { return false; }
-}
-
 function setAnalysisSource(next){
  audio.pause();
  data=null;
@@ -281,6 +241,8 @@ function setAnalysisSource(next){
  if(localAudioURL)URL.revokeObjectURL(localAudioURL);
  localAudioURL=next?.file?URL.createObjectURL(next.file):null;
  selectedSource=next;
+ $('source-label').textContent=next?(next.name||'Selected recording'):'No recording selected yet.';
+ updateButtons();
  $('start').removeAttribute('max');
  $('end').removeAttribute('max');
  $('start').value=0;
@@ -315,8 +277,137 @@ $('audio').addEventListener('error',()=>{
 });
 
 
-const sourcePicker=createPikoSourcePicker(setAnalysisSource);
-const loadFiles=sourcePicker.load;
+
+let recorder=null, stream=null, timer=null;
+let recordingPending=false, pastePending=false, busy=false;
+
+function message(text,error=false){
+ const status=$('input-status');
+ status.textContent=text;
+ status.style.color=error?'#ad514b':'#657968';
+}
+
+function updateButtons(){
+ $('record-btn').disabled=recordingPending||pastePending||busy||
+   (!!recorder&&recorder.state!=='recording');
+ for(const id of ['upload-btn','paste-audio-btn','audio-upload'])
+   $(id).disabled=inputUnavailable();
+ $('timer').hidden=!recorder;
+ $('analyze').disabled=inputUnavailable()||!selectedSource||
+   !!(selectedSource.file&&selectedSource.file.size>4000000);
+ for(const id of ['start','end'])$(id).disabled=inputUnavailable();
+}
+
+function inputUnavailable() {
+  return recordingPending || !!recorder || busy || pastePending;
+}
+
+$("upload-btn").onclick = () => {
+  if (!inputUnavailable()) $("audio-upload").click();
+};
+
+$("audio-upload").onchange = () => {
+  const file = $("audio-upload").files[0];
+  $("audio-upload").value = "";
+  if (!file || inputUnavailable()) return;
+  if (file.size > 4000000) {
+    message("Choose an audio file no larger than 4 MB.", true);
+    return;
+  }
+  setAnalysisSource({file, name: file.name});
+  message("");
+};
+
+$("paste-audio-btn").onclick = async () => {
+  if (inputUnavailable()) return;
+  pastePending = true;
+  updateButtons();
+  try {
+    let id;
+    try {
+      id = (await navigator.clipboard.readText()).trim();
+    } catch {
+      throw new Error("Allow clipboard access and try again.");
+    }
+    if (!id || id.length > 1024)
+      throw new Error("Copy an audio ID from the Audio Narrative Library first.");
+    message("Finding recording…");
+    const recording = await resolveAudioRecording(id);
+    setAnalysisSource(recording);
+    message("");
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    pastePending = false;
+    updateButtons();
+  }
+};
+
+const MAX_RECORD_SECONDS = 1200;
+$("record-btn").onclick = async () => {
+  if (recorder?.state === "recording") {
+    recorder.stop();
+    updateButtons();
+    return;
+  }
+  if (inputUnavailable()) return;
+  recordingPending = true;
+  updateButtons();
+  try {
+    audio.pause();
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    recorder = new MediaRecorder(stream, {audioBitsPerSecond: 96000});
+    const chunks = [];
+    let recordingError = null;
+    const started = Date.now();
+    const updateTimer = () => {
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      $("timer").textContent = `${String(Math.floor(seconds / 60)).padStart(2,"0")}:${String(seconds % 60).padStart(2,"0")}`;
+      if (seconds >= MAX_RECORD_SECONDS && recorder?.state === "recording")
+        recorder.stop();
+    };
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onerror = e => {
+      recordingError = e.error || Error("Recording interrupted.");
+      if (recorder?.state === "recording") recorder.stop();
+    };
+    recorder.onstop = () => {
+      clearInterval(timer);
+      stream?.getTracks().forEach(t => t.stop());
+      stream = null;
+      const type = recorder.mimeType || chunks[0]?.type || "audio/webm";
+      const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+      const file = new File(chunks, `microphone-${started}.${ext}`, {type});
+      recorder = null;
+      $("record-btn").textContent = "● Record";
+      $("record-btn").classList.remove("recording");
+      if (file.size) {
+        setAnalysisSource({file, name: file.name, createdAt: new Date(started)});
+        message(file.size > 4000000
+          ? "Recording exceeds the 4 MB cloud analysis limit."
+          : recordingError ? "Recording interrupted; captured audio retained." : "",
+          file.size > 4000000);
+      } else {
+        message(recordingError?.message || "No audio captured.", true);
+      }
+      updateButtons();
+    };
+    recorder.start(1000);
+    $("timer").textContent = "00:00";
+    $("record-btn").textContent = "■ Stop";
+    $("record-btn").classList.add("recording");
+    timer = setInterval(updateTimer, 250);
+  } catch (e) {
+    stream?.getTracks().forEach(t => t.stop());
+    stream = null;
+    recorder = null;
+    message(e.message, true);
+  } finally {
+    recordingPending = false;
+    updateButtons();
+  }
+};
+
 
 async function cloudRequest(url,token,body,contentType='application/json'){
  const response=await fetch(url,{
@@ -481,11 +572,9 @@ $('analyze').addEventListener('click',async()=>{
   $('status').textContent='Local audio exceeds the 4 MB upload limit.';
   return;
  }
- const controls=['analyze','file','localFile','start','end','sourceMode',
- 'themeQuery','themeSelect','batchSelect','trackSelect','search-text',
- 'filter-style','filter-instrument','filter-mood','bpm-min','bpm-max',
- 'sceneSelect','savedFolder'];
- controls.forEach(id=>$(id).disabled=true);
+ if(inputUnavailable())return;
+ busy=true;
+ updateButtons();
  let job=null;
  try{
   $('status').textContent='Decoding selected audio interval…';
@@ -555,10 +644,11 @@ $('analyze').addEventListener('click',async()=>{
     $('status').textContent+=' Temporary cloud cleanup pending.';
    }
   }
-  controls.forEach(id=>$(id).disabled=false);
+  busy=false;
+  updateButtons();
  }
 });
-loadFiles();
+updateButtons();
 </script>
 </body>
 </html>
