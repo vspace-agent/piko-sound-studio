@@ -122,6 +122,53 @@ class WaveformEditor {
       `${(this.end - this.start).toFixed(2)} s selected / ${duration.toFixed(2)} s`;
     this.onChange();
   }
+  exportSelectionWav(maxBytes = 4000000) {
+    if (!this.buffer) throw Error("Waveform unavailable.");
+    const rate = this.buffer.sampleRate;
+    const channels = this.buffer.numberOfChannels;
+    const first = Math.floor(this.start * rate);
+    const last = Math.min(this.buffer.length, Math.floor(this.end * rate));
+    const frames = last - first;
+    const size = 44 + frames * channels * 2;
+    if (frames < 1) throw Error("Select an audio passage.");
+    if (size > maxBytes) {
+      const seconds = Math.floor((maxBytes - 44) / (rate * channels * 2));
+      throw Error(`Select a shorter passage (up to ${seconds} seconds for this recording).`);
+    }
+    const bytes = new ArrayBuffer(size);
+    const view = new DataView(bytes);
+    const text = (offset, value) => {
+      for (let i = 0; i < value.length; i++)
+        view.setUint8(offset + i, value.charCodeAt(i));
+    };
+    text(0, "RIFF");
+    view.setUint32(4, size - 8, true);
+    text(8, "WAVE");
+    text(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, channels, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * channels * 2, true);
+    view.setUint16(32, channels * 2, true);
+    view.setUint16(34, 16, true);
+    text(36, "data");
+    view.setUint32(40, size - 44, true);
+    const samples = Array.from({length: channels},
+      (_, i) => this.buffer.getChannelData(i));
+    let offset = 44;
+    for (let i = first; i < last; i++) {
+      for (const channel of samples) {
+        const value = Math.max(-1, Math.min(1, channel[i]));
+        view.setInt16(offset, Math.round(value * (value < 0 ? 32768 : 32767)), true);
+        offset += 2;
+      }
+    }
+    return {
+      blob: new Blob([bytes], {type: "audio/wav"}),
+      duration: frames / rate
+    };
+  }
   get selection() {
     return this.buffer ? {start: this.start, end: this.end} : null;
   }

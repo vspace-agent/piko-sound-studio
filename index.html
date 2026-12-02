@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piko 🐦 Sound Studio · Audio Edit</title>
-  <link rel="stylesheet" href="style.css?v=c54994386aed">
-  <script src="waveform.js?v=e33410d30f1e" defer></script>
+  <link rel="stylesheet" href="style.css?v=ac0b996baf74">
+  <script src="waveform.js?v=b033b8d5ede1" defer></script>
   <script src="source-picker.js?v=9da7ad709843" defer></script>
-  <script src="app.js?v=0a0ebe5426a7" defer></script>
+  <script src="app.js?v=5395e8c30740" defer></script>
 </head>
 <body>
   <main class="studio">
@@ -44,21 +44,14 @@
         <span class="step">01</span>
         <div>
           <h2 id="record-heading">Your recording</h2>
-          <p>Choose your audio source — using your browser's microphone, an audio file or the audio collection.</p>
+          
         </div>
       </div>
 
       <div class="recorder">
-        <label for="record-mode" class="file-label">Microphone · recording up to 60 seconds</label>
-      <select id="record-mode"><option value="">Default microphone</option></select>
-      <div class="recording-indicator">
-          <span id="record-dot" class="dot"></span>
-          <span id="record-state">Ready to record</span>
-          <span id="timer" class="timer">00:00</span>
-        </div>
-        <div class="actions">
-          <button id="record-btn" class="primary" type="button">● Start recording</button>
-          <button id="stop-btn" type="button" disabled>■ Stop</button>
+        <div class="record-control">
+          <button id="record-btn" class="primary" type="button">● Record</button>
+          <span id="timer" class="timer" aria-label="Recording duration">00:00</span>
         </div>
         <details id="other-sources" class="fold">
           <summary>Other audio sources</summary>
@@ -116,6 +109,7 @@
 </div>
         </details>
         <audio id="original-player" controls hidden></audio>
+        <a id="download-original" class="button" hidden download>Download original</a>
         <p id="source-label" class="file-label">No recording selected yet.</p>
         <details id="save-settings" class="fold">
         <summary>Project &amp; recording title</summary>

@@ -8,6 +8,7 @@ let voiceCatalog = [], processorCatalog = [];
 let processorLoad = null;
 let sourceUrl = null, resultUrl = null, timer = null, busy = false;
 
+let recordingPending = false;
 let resultBlob = null;
 let resultFilename = "";
 let resultProcessorName = "";
@@ -25,15 +26,15 @@ function message(text, error = false) {
 }
 function updateButtons() {
   const ready = editorMode === "voice" ? !!selectedVoice : !!selectedProcessor && paired;
-  $("transform-btn").disabled = !source || !waveform.selection || !ready || !!recorder || busy;
+  $("transform-btn").disabled = !source || !waveform.selection || !ready || recordingPending || !!recorder || busy;
   $("stretch-factor").disabled = busy;
   $("output-format").disabled = busy;
-  $("record-btn").disabled = !!recorder || busy;
+  $("record-btn").disabled = recordingPending || busy || saving || (!!recorder && recorder.state !== "recording");
   for (const input of document.querySelectorAll(".source-picker input, .source-picker select"))
-    input.disabled = !!recorder || busy || saving;
+    input.disabled = recordingPending || !!recorder || busy || saving;
   for (const input of document.querySelectorAll(".choice-card input"))
     input.disabled = busy;
-  $("save-original").disabled = !paired || !source?.file || !!recorder || busy || saving;
+  $("save-original").disabled = !paired || !source?.file || recordingPending || !!recorder || busy || saving;
   $("save-processed").disabled = !paired || !resultBlob || busy || saving;
 }
 function setSource(next) {
@@ -57,12 +58,20 @@ function setSource(next) {
   $("original-save-status").textContent = "";
   $("original-player").src = sourceUrl || next.url;
   $("original-player").hidden = false;
+  $("download-original").hidden = !next.file;
+  if (next.file) {
+    $("download-original").href = sourceUrl;
+    $("download-original").download = next.file.name;
+  } else {
+    $("download-original").removeAttribute("href");
+  }
+
   $("source-label").textContent = next.name;
   waveform.load(next);
   updateButtons();
 }
 const sourcePicker = createPikoSourcePicker(next => {
-  if (recorder || busy || saving) return;
+  if (recordingPending || recorder || busy || saving) return;
   if (!next) return;
   setSource({...next, name: next.name || next.file?.name || "Recording"});
   $("other-sources").open = false;
@@ -76,60 +85,68 @@ $("other-sources").addEventListener("toggle", () => {
   }
 });
 
-async function microphones() {
-  if (!navigator.mediaDevices) return;
-  const devices = await navigator.mediaDevices.enumerateDevices();
-  const select = $("record-mode");
-  const previous = select.value;
-  select.replaceChildren(new Option("Default microphone", ""));
-  devices.filter(d => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default")
-    .forEach((d, i) => select.add(new Option(d.label || `Microphone ${i + 1}`, d.deviceId)));
-  if ([...select.options].some(o => o.value === previous)) select.value = previous;
-}
+const MAX_RECORD_SECONDS = 1200;
 $("record-btn").onclick = async () => {
-  $("record-btn").disabled = true;
+  if (recorder?.state === "recording") {
+    recorder.stop();
+    updateButtons();
+    return;
+  }
+  if (recordingPending || recorder || busy || saving) return;
+  recordingPending = true;
+  updateButtons();
   try {
-    const id = $("record-mode").value;
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: id ? {deviceId: {exact: id}} : true
-    });
-    recorder = new MediaRecorder(stream);
+    waveform.stop();
+    $("original-player").pause();
+    $("result-player").pause();
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    recorder = new MediaRecorder(stream, {audioBitsPerSecond: 96000});
     const chunks = [];
-    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    recorder.onstop = () => {
-      clearInterval(timer);
-      stream.getTracks().forEach(t => t.stop());
-      const type = recorder.mimeType || "audio/webm";
-      const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
-      const file = new File(chunks, `microphone-${Date.now()}.${ext}`, {type});
-      recorder = null;
-      $("stop-btn").disabled = true;
-      $("record-dot").classList.remove("active");
-      $("record-state").textContent = "Ready to record";
-      setSource({file, name: file.name, createdAt: new Date(started)});
-      message("Microphone recording ready.");
-    };
-    recorder.start(250);
+    let recordingError = null;
     const started = Date.now();
-    $("stop-btn").disabled = false;
-    $("record-dot").classList.add("active");
-    $("record-state").textContent = "Recording…";
-    timer = setInterval(() => {
+    const updateTimer = () => {
       const seconds = Math.floor((Date.now() - started) / 1000);
       $("timer").textContent = `${String(Math.floor(seconds / 60)).padStart(2,"0")}:${String(seconds % 60).padStart(2,"0")}`;
-      if (seconds >= 60 && recorder?.state === "recording") recorder.stop();
-    }, 250);
-    updateButtons();
-    microphones().catch(() => {});
+      if (seconds >= MAX_RECORD_SECONDS && recorder?.state === "recording")
+        recorder.stop();
+    };
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onerror = e => {
+      recordingError = e.error || Error("Recording interrupted.");
+      if (recorder?.state === "recording") recorder.stop();
+    };
+    recorder.onstop = () => {
+      clearInterval(timer);
+      stream?.getTracks().forEach(t => t.stop());
+      stream = null;
+      const type = recorder.mimeType || chunks[0]?.type || "audio/webm";
+      const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+      const file = new File(chunks, `microphone-${started}.${ext}`, {type});
+      recorder = null;
+      $("record-btn").textContent = "● Record";
+      $("record-btn").classList.remove("recording");
+      if (file.size) {
+        setSource({file, name: file.name, createdAt: new Date(started)});
+        message(recordingError ? "Recording interrupted; captured audio retained." : "");
+      } else {
+        message(recordingError?.message || "No audio captured.", true);
+      }
+      updateButtons();
+    };
+    recorder.start(1000);
+    $("timer").textContent = "00:00";
+    $("record-btn").textContent = "■ Stop";
+    $("record-btn").classList.add("recording");
+    timer = setInterval(updateTimer, 250);
   } catch (e) {
     stream?.getTracks().forEach(t => t.stop());
+    stream = null;
     recorder = null;
-    updateButtons();
     message(e.message, true);
+  } finally {
+    recordingPending = false;
+    updateButtons();
   }
-};
-$("stop-btn").onclick = () => {
-  if (recorder?.state === "recording") recorder.stop();
 };
 function fillEditorOptions(id, items, placeholder, label) {
   const container = $(id);
@@ -222,10 +239,6 @@ $("transform-btn").onclick = async () => {
     message("Pair this device before using SoundArt Lab.", true);
     return;
   }
-  if (source.file?.size > 4000000) {
-    message("Local audio exceeds 4 MB. Choose a smaller file.", true);
-    return;
-  }
   busy = true;
   updateButtons();
   const voice = choice;
@@ -251,12 +264,19 @@ $("transform-btn").onclick = async () => {
   $("transform-btn").textContent = "Transforming…";
   message("Processing audio in the Vercel playground…");
   try {
+    let upload = input.file || null;
+    if (upload?.size > 4000000) {
+      const selected = waveform.exportSelectionWav();
+      upload = selected.blob;
+      params.set("start", "0");
+      params.set("end", String(selected.duration));
+    }
     const endpoint = soundart ? "/api/soundart/transform?" : "/api/transform?";
     const headers = {"Content-Type": "application/octet-stream"};
     if (soundart) headers.Authorization = "Bearer " + deviceToken;
     const response = await fetch(API + endpoint + params, {
       method: "POST",
-      body: input.file || null,
+      body: upload,
       headers
     });
     if (!response.ok) {
@@ -444,7 +464,7 @@ async function saveToLibrary(blob, filename, folder, statusId) {
   if (!paired || !blob || saving) return;
   const status = $(statusId);
   if (blob.size > 4000000) {
-    status.textContent = "Audio exceeds the 4 MB upload limit.";
+    status.textContent = "Audio exceeds the 4 MB cloud limit. Download the original to keep it locally.";
     return;
   }
   let project;
@@ -509,6 +529,6 @@ $("save-processed").onclick = () => {
 };
 
 checkPairing();
-microphones().catch(() => {});
+
 
 loadVoices();
