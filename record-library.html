@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piko Record Library</title>
-<link rel="stylesheet" href="style.css?v=1ccde927eefd">
+<link rel="stylesheet" href="style.css?v=ed689445f05d">
 <script src="audio-id.js?v=f7db2010379c" defer></script>
-<script src="record-library.js?v=2794f474c75e" defer></script>
+<script src="record-library.js?v=509bbbfa78f4" defer></script>
 </head>
 <body>
 <main class="studio">
@@ -25,6 +25,8 @@
 <h2>Saved recordings</h2>
 <button id="library-refresh" type="button">Refresh</button>
 </div>
+<label class="library-search-label" for="library-search">Find a project or recording</label>
+<input id="library-search" type="search" placeholder="Search recordings…" autocomplete="off">
 <p id="library-status" class="status" role="status" aria-live="polite">Loading recordings…</p>
 <div id="library-projects"></div>
 </section>
