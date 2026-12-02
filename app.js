@@ -19,12 +19,16 @@ let deviceToken = localStorage.getItem("piko-device-token") || "";
 let paired = false, pairingBusy = false, saving = false;
 
 const waveform = new WaveformEditor(updateButtons);
+$("result-player").addEventListener("play", () => waveform.stop());
+
 
 function message(text, error = false) {
   $("status").textContent = text;
   $("status").classList.toggle("error", error);
 }
 function updateButtons() {
+  waveform.setLocked(recordingPending || !!recorder || busy);
+
   const ready = editorMode === "voice" ? !!selectedVoice : !!selectedProcessor && paired;
   $("transform-btn").disabled = !source || !waveform.selection || !ready || recordingPending || !!recorder || busy;
   $("stretch-factor").disabled = busy;
@@ -56,8 +60,6 @@ function setSource(next) {
 
 
   $("original-save-status").textContent = "";
-  $("original-player").src = sourceUrl || next.url;
-  $("original-player").hidden = false;
   $("download-original").hidden = !next.file;
   if (next.file) {
     $("download-original").href = sourceUrl;
@@ -97,7 +99,6 @@ $("record-btn").onclick = async () => {
   updateButtons();
   try {
     waveform.stop();
-    $("original-player").pause();
     $("result-player").pause();
     stream = await navigator.mediaDevices.getUserMedia({audio: true});
     recorder = new MediaRecorder(stream, {audioBitsPerSecond: 96000});

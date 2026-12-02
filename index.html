@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piko 🐦 Sound Studio · Audio Edit</title>
-  <link rel="stylesheet" href="style.css?v=ac0b996baf74">
-  <script src="waveform.js?v=b033b8d5ede1" defer></script>
+  <link rel="stylesheet" href="style.css?v=0224deb13bec">
+  <script src="waveform.js?v=bcd87826c999" defer></script>
   <script src="source-picker.js?v=9da7ad709843" defer></script>
-  <script src="app.js?v=5395e8c30740" defer></script>
+  <script src="app.js?v=6a717c3d0241" defer></script>
 </head>
 <body>
   <main class="studio">
@@ -108,8 +108,26 @@
 <p id="catalogStatus" class="muted" aria-live="polite"></p>
 </div>
         </details>
-        <audio id="original-player" controls hidden></audio>
-        <a id="download-original" class="button" hidden download>Download original</a>
+        <div id="wave-editor" hidden>
+          <div class="wave-transport">
+            <button id="trim-play" class="primary" type="button" aria-label="Play" disabled>▶</button>
+            <div class="wave-body">
+              <div id="wave-track">
+                <canvas id="wave-canvas" width="1000" height="160" aria-label="Audio waveform"></canvas>
+                <div id="wave-region"></div>
+                <button id="wave-start" class="wave-handle" role="slider" aria-label="Trim start" type="button"></button>
+                <button id="wave-end" class="wave-handle" role="slider" aria-label="Trim end" type="button"></button>
+                <button id="wave-playhead" role="slider" aria-label="Playback position" type="button"></button>
+              </div>
+              <div class="wave-footer">
+                <span id="wave-time">00:00.0 / 00:00.0</span>
+                <button id="trim-reset" type="button" disabled>Reset trim</button>
+              </div>
+            </div>
+          </div>
+          <p id="trim-status" class="file-label" role="status"></p>
+        </div>
+        <a id="download-original" class="download" hidden download>Download original</a>
         <p id="source-label" class="file-label">No recording selected yet.</p>
         <details id="save-settings" class="fold">
         <summary>Project &amp; recording title</summary>
@@ -129,24 +147,7 @@
       </details>
       <button id="save-original" type="button" disabled>Upload original to public library</button>
         <p id="original-save-status" class="file-label" role="status"></p>
-      <div id="wave-editor" hidden>
-        <h3>Trim audio</h3>
-        <div id="wave-track">
-          <canvas id="wave-canvas" width="1000" height="160" aria-label="Audio waveform"></canvas>
-          <div id="wave-region"></div>
-          <button id="wave-start" class="wave-handle" aria-label="Trim start" type="button"></button>
-          <button id="wave-end" class="wave-handle" aria-label="Trim end" type="button"></button>
-        </div>
-        <div class="trim-fields">
-          <label>Start (seconds)<input id="trim-start" type="number" min="0" step="0.01"></label>
-          <label>End (seconds)<input id="trim-end" type="number" min="0" step="0.01"></label>
-        </div>
-        <div class="actions">
-          <button id="trim-play" type="button">▶ Preview selection</button>
-          <button id="trim-reset" type="button">Reset trim</button>
-        </div>
-        <p id="trim-status" class="file-label"></p>
-      </div>
+
       </div>
     </section>
 
