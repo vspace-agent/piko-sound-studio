@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Piko 🐦 Sound Studio · Audio Edit</title>
-  <link rel="stylesheet" href="style.css?v=e8be1f1209b9">
+  <link rel="stylesheet" href="style.css?v=e8fad8550c79">
   <script src="waveform.js?v=bcd87826c999" defer></script>
   <script src="audio-id.js?v=d3e925648d33" defer></script>
-  <script src="app.js?v=0362dc0b70ce" defer></script>
+  <script src="app.js?v=2b4704e677dc" defer></script>
 </head>
 <body>
   <main class="studio">
@@ -79,17 +79,19 @@
         <p id="source-label" class="file-label">No recording selected yet.</p>
         <details id="save-settings" class="fold">
         <summary>Project &amp; recording title</summary>
-        <label>Project
-          <select id="save-project">
-            <option value="">Create a new project</option>
-          </select>
-        </label>
-        <label id="new-project-field">New project name
-          <input id="new-project" type="text" maxlength="80" placeholder="Forest Walk">
-        </label>
-        <label>Recording title (optional)
-          <input id="recording-title" type="text" maxlength="100" placeholder="Morning Birds">
-        </label>
+        <div class="project-fields">
+          <div class="project-combobox">
+            <label for="save-project">Project</label>
+            <input id="save-project" type="text" maxlength="80"
+              placeholder="Type a project name" autocomplete="off"
+              role="combobox" aria-autocomplete="list"
+              aria-expanded="false" aria-controls="project-options">
+            <div id="project-options" role="listbox" aria-label="Matching projects" hidden></div>
+          </div>
+          <label for="recording-title">Recording title (optional)
+            <input id="recording-title" type="text" maxlength="100" placeholder="Morning Birds">
+          </label>
+        </div>
         <p class="file-label">Without a title, use the recording creation timestamp. Processed files include the full processor name.</p>
         <p id="project-status" class="file-label" role="status"></p>
       </details>

@@ -451,40 +451,131 @@ function namedRecording(date, processor, extension) {
   return `${title}${processor ? " - " + cleanTitle(processor) : ""}.${extension}`;
 }
 
+let projectNames = [];
+let projectMatches = [];
+let activeProjectIndex = -1;
+let projectLoad = null;
+
 function currentProject() {
-  const project = ($("save-project").value || $("new-project").value).trim();
+  const project = $("save-project").value.trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/.test(project))
-    throw Error("Choose a project or enter a new project name using letters, numbers, spaces, underscores or hyphens.");
+    throw Error("Enter a project name using letters, numbers, spaces, underscores or hyphens.");
   return project;
 }
 
-async function refreshProjects(preferred) {
-  const select = $("save-project");
-  const previous = preferred || select.value;
-  try {
-    const response = await fetch(PROJECT_API, {cache:"no-store"});
-    if (!response.ok && response.status !== 404)
-      throw Error("Project listing unavailable.");
-    const entries = response.status === 404 ? [] : await response.json();
-    select.replaceChildren(new Option("Create a new project", ""));
-    for (const item of entries.filter(x => x.type === "dir"))
-      select.add(new Option(item.name, item.name));
-    if (previous && [...select.options].some(o => o.value === previous))
-      select.value = previous;
-    $("new-project-field").hidden = !!select.value;
-    projectsLoaded = true;
-    $("project-status").textContent = "";
-  } catch (error) {
-    $("project-status").textContent = error.message;
+function closeProjectOptions() {
+  $("project-options").hidden = true;
+  $("save-project").setAttribute("aria-expanded", "false");
+  $("save-project").removeAttribute("aria-activedescendant");
+  activeProjectIndex = -1;
+}
+
+function chooseProject(name) {
+  $("save-project").value = name;
+  closeProjectOptions();
+}
+
+function highlightProject(index) {
+  activeProjectIndex = index;
+  const options = $("project-options").children;
+  for (let i = 0; i < options.length; i++)
+    options[i].setAttribute("aria-selected", String(i === index));
+  if (index >= 0 && options[index]) {
+    $("save-project").setAttribute("aria-activedescendant", options[index].id);
+    options[index].scrollIntoView({block:"nearest"});
   }
+}
+
+function showProjectOptions() {
+  const input = $("save-project");
+  const list = $("project-options");
+  const query = input.value.trim().toLowerCase();
+  closeProjectOptions();
+  list.replaceChildren();
+  if (!query || document.activeElement !== input || saving) return;
+
+  projectMatches = projectNames
+    .filter(name => name.toLowerCase().includes(query))
+    .sort((a,b) =>
+      Number(b.toLowerCase().startsWith(query)) -
+      Number(a.toLowerCase().startsWith(query)) ||
+      a.localeCompare(b));
+
+  for (const [index, name] of projectMatches.entries()) {
+    const option = document.createElement("div");
+    option.id = "project-option-" + index;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
+    option.textContent = name;
+    option.addEventListener("mousedown", event => event.preventDefault());
+    option.addEventListener("click", () => chooseProject(name));
+    list.append(option);
+  }
+  if (projectMatches.length) {
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  }
+}
+
+async function refreshProjects(preferred) {
+  if (preferred) $("save-project").value = preferred;
+  if (projectLoad) return projectLoad;
+  projectLoad = (async () => {
+    try {
+      const response = await fetch(PROJECT_API, {cache:"no-store"});
+      if (!response.ok && response.status !== 404)
+        throw Error("Could not load existing projects.");
+      const entries = response.status === 404 ? [] : await response.json();
+      if (!Array.isArray(entries)) throw Error("Invalid project listing.");
+      projectNames = [...new Set(entries.filter(x =>
+        x.type === "dir" && typeof x.name === "string" &&
+        /^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/.test(x.name)
+      ).map(x => x.name))];
+      projectsLoaded = true;
+      $("project-status").textContent = "";
+      showProjectOptions();
+    } catch (error) {
+      $("project-status").textContent = error.message;
+    } finally {
+      projectLoad = null;
+    }
+  })();
+  return projectLoad;
 }
 
 $("save-settings").addEventListener("toggle", () => {
   if ($("save-settings").open && !projectsLoaded) refreshProjects();
+  if (!$("save-settings").open) closeProjectOptions();
 });
-$("save-project").addEventListener("change", () => {
-  $("new-project-field").hidden = !!$("save-project").value;
+
+$("save-project").addEventListener("input", showProjectOptions);
+$("save-project").addEventListener("focus", () => {
+  if (!projectsLoaded) refreshProjects();
+  showProjectOptions();
 });
+$("save-project").addEventListener("blur", () => {
+  setTimeout(() => {
+    if (document.activeElement !== $("save-project")) closeProjectOptions();
+  }, 180);
+});
+$("save-project").addEventListener("keydown", event => {
+  const list = $("project-options");
+  if (event.key === "Escape") {
+    closeProjectOptions();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (list.hidden) showProjectOptions();
+    if (list.hidden) return;
+    event.preventDefault();
+    const next = event.key === "ArrowDown"
+      ? (activeProjectIndex + 1) % projectMatches.length
+      : activeProjectIndex <= 0 ? projectMatches.length - 1 : activeProjectIndex - 1;
+    highlightProject(next);
+  } else if (event.key === "Enter" && !list.hidden && activeProjectIndex >= 0) {
+    event.preventDefault();
+    chooseProject(projectMatches[activeProjectIndex]);
+  }
+});
+
 $("recording-title").addEventListener("input", () => {
   if (resultBlob && resultExtension) {
     resultFilename = namedRecording(resultCreatedAt, resultProcessorName, resultExtension);
