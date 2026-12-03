@@ -86,6 +86,12 @@ input,select{min-width:0;font-size:16px}
 .fields > label { min-width:0; }
 .fields > label input { box-sizing:border-box; }
 
+
+#spectralBox{position:absolute;display:none;pointer-events:none;border:1px solid #ffd78b;background:rgba(255,215,139,.16);box-sizing:border-box;z-index:3}
+#spectralControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+#spectralMode[aria-pressed="true"]{background:#294b36;color:white}
+#spectralAudio{width:100%;margin-bottom:8px}
+#spectralStatus{font-size:13px;color:#496b53}
 </style>
 </head>
 <body>
@@ -124,6 +130,13 @@ input,select{min-width:0;font-size:16px}
 <section class="card" id="results" hidden>
 <h2>2 · Listen and inspect</h2>
 <audio id="audio" controls preload="metadata"></audio>
+<div id="spectralControls">
+<button type="button" id="spectralMode" aria-pressed="false">Spectral crop</button>
+<button type="button" id="spectralReplay" disabled>Replay crop</button>
+<button type="button" id="spectralClear" disabled>Clear crop</button>
+<span id="spectralStatus" role="status"></span>
+</div>
+<audio id="spectralAudio" controls preload="metadata" hidden></audio>
 <div id="readout">Move your pointer over the visualization to inspect a measurement.</div>
 <div id="zoomControls" style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px">
 <button type="button" id="zoomOut">−</button>
@@ -139,6 +152,7 @@ input,select{min-width:0;font-size:16px}
 <img id="map" alt="CQT magnitude by time and frequency">
 <div id="cursor"></div>
 <div id="marker"></div>
+<div id="spectralBox"></div>
 </div>
 </div>
 <div id="xaxis"></div>
@@ -186,6 +200,7 @@ function updateView(start,end){
  $('zoomLabel').textContent=
    `Visible: ${formatTime(data.start+viewStart)}–${formatTime(Math.min(data.end,data.start+viewEnd))} · ${width.toFixed(2)} s`;
  renderAxes();
+ drawSpectralBox();
  playbackCursor();
  $('marker').style.display='none';
 }
@@ -235,6 +250,7 @@ let localAudioURL=null;
 
 
 function setAnalysisSource(next){
+ clearSpectral();
  audio.pause();
  data=null;
  values=null;
@@ -483,6 +499,12 @@ function inspect(event){
 }
 function playbackCursor(){
  if(!data)return;
+ if(spectralSelection && spectralURL){
+  const fraction=(spectralSelection.start+spectralAudio.currentTime-data.start-viewStart)/visibleDuration();
+  $('cursor').style.display=fraction>=0&&fraction<=1?'block':'none';
+  $('cursor').style.left=(100*fraction)+'%';
+  return;
+ }
  if(audio.currentTime>=data.end){audio.pause();}
  const playing=audio.currentTime-data.start;
  let fraction=(playing-viewStart)/visibleDuration();
@@ -513,7 +535,7 @@ const plot=$('plot');
 plot.style.touchAction='none';
 plot.addEventListener('dragstart',event=>event.preventDefault());
 plot.addEventListener('pointerdown',event=>{
- if(!data || !audio.paused || event.button!==0)return;
+ if(spectralMode || !data || !audio.paused || event.button!==0)return;
  drag={id:event.pointerId,x:event.clientX,start:viewStart,moved:false};
  plot.setPointerCapture(event.pointerId);
 });
@@ -542,6 +564,7 @@ plot.addEventListener('pointercancel',event=>{
 });
 $('plot').addEventListener('pointerleave',()=>{$('marker').style.display='none';});
 $('plot').addEventListener('click',event=>{
+ if(spectralMode)return;
  if(suppressSeek){suppressSeek=false;return;}
  if(!data)return;
  const r=$('plot').getBoundingClientRect();
@@ -550,6 +573,7 @@ $('plot').addEventListener('click',event=>{
 });
 audio.addEventListener('timeupdate',playbackCursor);
 audio.addEventListener('play',()=>{
+ clearSpectral();
  if(data&&(audio.currentTime<data.start||audio.currentTime>=data.end))audio.currentTime=data.start;
 });
 
@@ -574,6 +598,7 @@ $('analyze').addEventListener('click',async()=>{
   return;
  }
  if(inputUnavailable())return;
+ clearSpectral();
  busy=true;
  updateButtons();
  let job=null;
@@ -649,6 +674,204 @@ $('analyze').addEventListener('click',async()=>{
   updateButtons();
  }
 });
+
+const spectralAudio=$('spectralAudio');
+let spectralMode=false,spectralSelection=null,spectralDrag=null;
+let spectralURL=null,spectralGeneration=0,spectralAbort=null;
+
+function clearSpectral(){
+ spectralGeneration++;
+ if(spectralAbort)spectralAbort.abort();
+ spectralAbort=null;
+ spectralDrag=null;
+ spectralSelection=null;
+ spectralAudio.pause();
+ spectralAudio.removeAttribute('src');
+ spectralAudio.load();
+ spectralAudio.hidden=true;
+ if(spectralURL)URL.revokeObjectURL(spectralURL);
+ spectralURL=null;
+ $('spectralBox').style.display='none';
+ $('spectralReplay').disabled=true;
+ $('spectralClear').disabled=true;
+ $('spectralStatus').textContent='';
+}
+
+function spectralPoint(event){
+ const rect=plot.getBoundingClientRect();
+ const x=Math.max(0,Math.min(1,(event.clientX-rect.left-plot.clientLeft)/plot.clientWidth));
+ const y=Math.max(0,Math.min(1,(event.clientY-rect.top-plot.clientTop)/plot.clientHeight));
+ return {
+  time:Math.min(data.end,data.start+viewStart+x*visibleDuration()),
+  hz:data.frequency_min*Math.pow(2,((1-y)*data.shape[0]-.5)/data.bins_per_octave)
+ };
+}
+
+function spectralBounds(a,b){
+ return {start:Math.min(a.time,b.time),end:Math.max(a.time,b.time),
+         low:Math.min(a.hz,b.hz),high:Math.max(a.hz,b.hz)};
+}
+
+function drawSpectralBox(){
+ const box=$('spectralBox'),q=spectralSelection;
+ if(!data||!q){box.style.display='none';return;}
+ const x=t=>(t-data.start-viewStart)/visibleDuration();
+ const y=f=>1-(Math.log2(f/data.frequency_min)*data.bins_per_octave+.5)/data.shape[0];
+ const l=Math.max(0,x(q.start)),r=Math.min(1,x(q.end));
+ if(r<=l){box.style.display='none';return;}
+ const top=Math.max(0,y(q.high)),bottom=Math.min(1,y(q.low));
+ Object.assign(box.style,{display:'block',left:100*l+'%',width:100*(r-l)+'%',
+  top:100*top+'%',height:100*(bottom-top)+'%'});
+}
+
+// Fourth-order Butterworth high/low passes, applied in both directions.
+function spectralFilter(samples,rate,low,high){
+ function pass(cutoff,type,Q){
+  const w=2*Math.PI*cutoff/rate,c=Math.cos(w),alpha=Math.sin(w)/(2*Q);
+  const a0=1+alpha,a1=-2*c/a0,a2=(1-alpha)/a0;
+  const b0=(type==='high'?(1+c):(1-c))/(2*a0);
+  const b1=(type==='high'?-2:2)*b0,b2=b0;
+  for(const reverse of [false,true]){
+   let z1=0,z2=0;
+   for(let j=0;j<samples.length;j++){
+    const i=reverse?samples.length-1-j:j;
+    const input=samples[i],output=b0*input+z1;
+    z1=b1*input-a1*output+z2;
+    z2=b2*input-a2*output;
+    samples[i]=output;
+   }
+  }
+ }
+ for(const Q of [.541196100146197,1.306562964876377]){
+  pass(low,'high',Q);
+  pass(high,'low',Q);
+ }
+ return samples;
+}
+
+function spectralWav(channels,rate){
+ const n=channels[0].length,c=channels.length;
+ const buffer=new ArrayBuffer(44+n*c*2),v=new DataView(buffer);
+ const text=(offset,value)=>{for(let i=0;i<value.length;i++)v.setUint8(offset+i,value.charCodeAt(i));};
+ text(0,'RIFF');v.setUint32(4,buffer.byteLength-8,true);
+ text(8,'WAVE');text(12,'fmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,c,true);
+ v.setUint32(24,rate,true);v.setUint32(28,rate*c*2,true);
+ v.setUint16(32,c*2,true);v.setUint16(34,16,true);
+ text(36,'data');v.setUint32(40,n*c*2,true);
+ for(let i=0;i<n;i++)for(let ch=0;ch<c;ch++){
+  const x=Math.max(-1,Math.min(1,channels[ch][i]));
+  v.setInt16(44+2*(i*c+ch),Math.round(x*(x<0?32768:32767)),true);
+ }
+ return new Blob([buffer],{type:'audio/wav'});
+}
+
+async function playSpectral(q){
+ const generation=++spectralGeneration;
+ const source=selectedSource;
+ const controller=new AbortController();
+ spectralAbort=controller;
+ $('spectralStatus').textContent='Preparing filtered crop…';
+ $('spectralClear').disabled=false;
+ let context;
+ try{
+  audio.pause();
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(!Context)throw Error('Browser audio decoding unavailable.');
+  context=new Context({sampleRate:22050});
+  await context.resume();
+  let bytes;
+  if(source.file)bytes=await source.file.arrayBuffer();
+  else{
+   const response=await fetch(source.url,{signal:controller.signal});
+   if(!response.ok)throw Error('Recording could not be downloaded.');
+   bytes=await response.arrayBuffer();
+  }
+  if(generation!==spectralGeneration)return;
+  const decoded=await context.decodeAudioData(bytes);
+  if(generation!==spectralGeneration)return;
+  const rate=decoded.sampleRate;
+  const first=Math.round(q.start*rate);
+  const last=Math.min(decoded.length,Math.round(q.end*rate));
+  if(last<=first||q.low<=0||q.high>=rate/2)throw Error('Crop outside available audio.');
+  const from=Math.max(0,first-2*rate),to=Math.min(decoded.length,last+2*rate);
+  const channels=[];
+  for(let ch=0;ch<Math.min(2,decoded.numberOfChannels);ch++){
+   const samples=decoded.getChannelData(ch).slice(from,to);
+   spectralFilter(samples,rate,q.low,q.high);
+   const cropped=samples.slice(first-from,last-from);
+   const fade=Math.min(Math.round(rate*.005),Math.floor(cropped.length/2));
+   for(let i=0;i<fade;i++){
+    cropped[i]*=i/fade;
+    cropped[cropped.length-1-i]*=i/fade;
+   }
+   channels.push(cropped);
+  }
+  if(generation!==spectralGeneration)return;
+  spectralURL=URL.createObjectURL(spectralWav(channels,rate));
+  spectralAudio.src=spectralURL;
+  spectralAudio.hidden=false;
+  $('spectralReplay').disabled=false;
+  $('spectralStatus').textContent=`${q.start.toFixed(2)}–${q.end.toFixed(2)} s · ${q.low.toFixed(1)}–${q.high.toFixed(1)} Hz`;
+  try{await spectralAudio.play();}
+  catch{if(generation===spectralGeneration)$('spectralStatus').textContent+=' · Tap play to listen.';}
+ }catch(error){
+  if(generation===spectralGeneration)$('spectralStatus').textContent='Crop unavailable: '+error.message;
+ }finally{
+  if(context)await context.close().catch(()=>{});
+  if(spectralAbort===controller)spectralAbort=null;
+ }
+}
+
+$('spectralMode').addEventListener('click',()=>{
+ spectralMode=!spectralMode;
+ $('spectralMode').setAttribute('aria-pressed',String(spectralMode));
+ if(spectralMode){
+  audio.pause();
+  $('spectralStatus').textContent='Drag a rectangle across time and frequency.';
+ }else clearSpectral();
+});
+$('spectralClear').addEventListener('click',clearSpectral);
+$('spectralReplay').addEventListener('click',()=>{
+ if(!spectralURL)return;
+ audio.pause();
+ spectralAudio.currentTime=0;
+ spectralAudio.play().catch(()=>{});
+});
+spectralAudio.addEventListener('play',()=>audio.pause());
+spectralAudio.addEventListener('timeupdate',playbackCursor);
+spectralAudio.addEventListener('ended',playbackCursor);
+
+plot.addEventListener('pointerdown',event=>{
+ if(!spectralMode||!data||event.button!==0)return;
+ event.preventDefault();
+ clearSpectral();
+ audio.pause();
+ spectralDrag={id:event.pointerId,x:event.clientX,y:event.clientY,point:spectralPoint(event)};
+ plot.setPointerCapture(event.pointerId);
+});
+plot.addEventListener('pointermove',event=>{
+ if(!spectralDrag||spectralDrag.id!==event.pointerId)return;
+ spectralSelection=spectralBounds(spectralDrag.point,spectralPoint(event));
+ drawSpectralBox();
+});
+plot.addEventListener('pointerup',event=>{
+ if(!spectralDrag||spectralDrag.id!==event.pointerId)return;
+ const d=spectralDrag;
+ spectralDrag=null;
+ if(plot.hasPointerCapture(event.pointerId))plot.releasePointerCapture(event.pointerId);
+ const q=spectralBounds(d.point,spectralPoint(event));
+ if(Math.abs(event.clientX-d.x)<4||Math.abs(event.clientY-d.y)<4||q.end-q.start<.046){
+  clearSpectral();return;
+ }
+ spectralSelection=q;
+ drawSpectralBox();
+ playSpectral(q);
+});
+plot.addEventListener('pointercancel',event=>{
+ if(spectralDrag&&spectralDrag.id===event.pointerId)clearSpectral();
+});
+
 updateButtons();
 </script>
 </body>
