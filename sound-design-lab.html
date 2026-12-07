@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=ff2f1e1795c2">
+<link rel="stylesheet" href="sound-design-lab.css?v=ee870cc442eb">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-synth.js?v=b250c8b8bd8b" defer></script>
-<script src="sound-design-lab.js?v=882e0ab84275" defer></script>
+<script src="sound-firework.js?v=19824a4b71cc" defer></script>
+<script src="sound-design-lab.js?v=1ae854d056c4" defer></script>
 </head>
 <body>
 <nav class="piko-nav" aria-label="Studio navigation">
@@ -28,6 +29,15 @@
     <label for="instrument">Sound source</label>
     <select id="instrument"></select>
     <div id="sourceControls" class="source-controls"></div>
+  </section>
+
+  <section class="panel firework-panel" aria-labelledby="fireworkHeading">
+    <div class="section-heading">
+      <h2 id="fireworkHeading">Sound Firework</h2>
+      <span id="fireworkSpecies">Golden Cathedral</span>
+    </div>
+    <canvas id="fireworkCanvas" aria-label="Live audio-reactive firework particles"></canvas>
+    <p class="hint">Each sound source has its own particle geometry. Actual audio energy drives luminosity; spectral energy illuminates particle groups. The sound controls shape colour, texture, movement and trails.</p>
   </section>
 
   <section class="panel envelope-panel" aria-labelledby="envelopeHeading">

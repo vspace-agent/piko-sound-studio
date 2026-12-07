@@ -28,7 +28,9 @@
   let generation=0,held=false,latched=false,pending=false;
   const voices=new Set();
   const inputs=new Map();
-  let waveformData=null;
+  let waveformData=null,frequencyData=null;
+  const firework=window.SoundFirework.create($("fireworkCanvas"));
+  const visualBands=new Float32Array(12);
   let measurement=null;
   const silenceThreshold=0.001;
   const historyLimit=12000;
@@ -163,6 +165,7 @@
       bus.connect(analyser);
       analyser.connect(ctx.destination);
       waveformData=new Float32Array(analyser.fftSize);
+      frequencyData=new Float32Array(analyser.frequencyBinCount);
 
     }
     if(ctx.state!=="running")await ctx.resume();
@@ -459,6 +462,7 @@
     g.lineTo(w,h/2);
     g.stroke();
 
+    let visualRms=0;
     if(analyser&&waveformData){
       analyser.getFloatTimeDomainData(waveformData);
       let energy=0;
@@ -475,6 +479,17 @@
       }
       g.stroke();
       const rms=Math.sqrt(energy/waveformData.length);
+      visualRms=rms;
+      analyser.getFloatFrequencyData(frequencyData);
+      for(let band=0;band<visualBands.length;band++){
+        const low=40*Math.pow(400,band/visualBands.length);
+        const high=40*Math.pow(400,(band+1)/visualBands.length);
+        const from=Math.min(frequencyData.length-1,Math.floor(low*analyser.fftSize/ctx.sampleRate));
+        const to=Math.min(frequencyData.length,Math.max(from+1,Math.ceil(high*analyser.fftSize/ctx.sampleRate)));
+        let peak=-100;
+        for(let i=from;i<to;i++)peak=Math.max(peak,frequencyData[i]);
+        visualBands[band]=Math.max(0,Math.min(1,(peak+90)/65));
+      }
       $("meter").textContent=rms>1e-6
         ? (20*Math.log10(rms)).toFixed(1)+" dBFS"
         : "−∞ dBFS";
@@ -487,6 +502,22 @@
         ?"Release":"Reverb tail";
     }else{
       $("phase").textContent="Ready";
+    }
+
+    const visualVoice=active||[...voices].at(-1)||null;
+    const visualMode=visualVoice?.session.mode||$("instrument").value;
+    const speciesName=firework.render({
+      mode:visualMode,
+      params:visualVoice?.session.params||source,
+      voice:visualVoice,
+      running:Boolean(visualVoice&&ctx?.state==="running"),
+      time:ctx?.currentTime||0,
+      age:visualVoice?Math.max(0,ctx.currentTime-visualVoice.started):0,
+      rms:visualRms,
+      bands:visualBands
+    });
+    if($("fireworkSpecies").textContent!==speciesName){
+      $("fireworkSpecies").textContent=speciesName;
     }
 
     requestAnimationFrame(animate);

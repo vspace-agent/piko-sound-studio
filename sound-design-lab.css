@@ -86,3 +86,9 @@ button:focus-visible,input:focus-visible,select:focus-visible {outline:3px solid
 .duration-readouts output {
   font-size:1.05rem;font-weight:600;overflow-wrap:anywhere;
 }
+
+.firework-panel {grid-column:1/-1}
+#fireworkCanvas {
+  height:clamp(240px,45vw,440px);
+  background:#050914;
+}
