@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Design Lab · Piko Sound Studio</title>
+<link rel="stylesheet" href="sound-design-lab.css?v=60e0a6416848">
+<script src="sound-envelope.js?v=721875e9dc32" defer></script>
+<script src="electronic-synth.js?v=b250c8b8bd8b" defer></script>
+<script src="sound-design-lab.js?v=00054edf6e59" defer></script>
+</head>
+<body>
+<nav class="piko-nav" aria-label="Studio navigation">
+  <a href="index.html">Audio Edit</a>
+  <a href="visual-analyzer.html">Visual Analyzer</a>
+  <a href="electronic-sound-lab.html">Electronic Sound Lab</a>
+  <a href="sound-design-lab.html" aria-current="page">Sound Design Lab</a>
+  <a href="record-library.html">Record Library</a>
+</nav>
+<main>
+  <header>
+    <p class="eyebrow">PIKO SOUND STUDIO · EXPERIMENT 02</p>
+    <h1>Sound Design Lab</h1>
+    <p class="intro">Sculpt the life of a sound.</p>
+  </header>
+
+  <section class="panel source-panel" aria-label="Sound source">
+    <label for="instrument">Sound source</label>
+    <select id="instrument"></select>
+    <div id="sourceControls" class="source-controls"></div>
+  </section>
+
+  <section class="panel envelope-panel" aria-labelledby="envelopeHeading">
+    <div class="section-heading">
+      <h2 id="envelopeHeading">Amplitude envelope</h2>
+      <span id="phase" role="status">Ready</span>
+    </div>
+    <canvas id="envelopeGraph" aria-label="Designed attack, decay, sustain and release envelope"></canvas>
+    <div id="envelopeControls" class="envelope-controls"></div>
+    <p class="hint">ADSR shapes the entire sound session before reverberation. Hold the audition button to sustain; release it to fade.</p>
+  </section>
+
+  <section class="panel audition-panel" aria-labelledby="auditionHeading">
+    <div class="section-heading">
+      <h2 id="auditionHeading">Live sound</h2>
+      <output id="meter">−∞ dBFS</output>
+    </div>
+    <canvas id="waveform" aria-label="Live output waveform"></canvas>
+    <div class="transport">
+      <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
+      <button id="latch" aria-pressed="false">Latch</button>
+      <button id="stop">Stop</button>
+    </div>
+    <p id="status" role="status">Ready to audition.</p>
+  </section>
+
+  <section class="panel preset-panel" aria-labelledby="presetHeading">
+    <h2 id="presetHeading">Sound preset</h2>
+    <label for="soundName">Name your sound</label>
+    <input id="soundName" maxlength="80" value="Untitled sound">
+    <div class="transport">
+      <button id="save">Export sound</button>
+      <button id="load">Import sound</button>
+      <button id="reset">Reset</button>
+    </div>
+    <input id="presetFile" type="file" accept=".json,application/json" hidden>
+  </section>
+</main>
+</body>
+</html>

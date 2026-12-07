@@ -110,7 +110,7 @@
     cache.set(duration,impulse);
     return impulse;
   }
-  function makeMix(ctx,params,mode) {
+  function makeMix(ctx,params,mode,options={}) {
     const input=ctx.createGain();
     const filter=ctx.createBiquadFilter();
     filter.type="lowpass";filter.Q.value=0.45;
@@ -120,12 +120,20 @@
     const roomTone=ctx.createBiquadFilter();
     roomTone.type="lowpass";roomTone.Q.value=0.5;
     const dry=ctx.createGain(),wet=ctx.createGain(),master=ctx.createGain();
-    input.connect(filter);
+    const envelope=options.envelope
+      ? window.SoundEnvelope.create(ctx,options.envelope)
+      : null;
+    if(envelope){
+      input.connect(envelope.node);
+      envelope.node.connect(filter);
+    }else{
+      input.connect(filter);
+    }
     filter.connect(dry);dry.connect(master);
     filter.connect(room);room.connect(roomTone);
     roomTone.connect(wet);wet.connect(master);
     master.connect(ctx.destination);
-    const mix={ctx,input,filter,room,roomTone,dry,wet,master,
+    const mix={ctx,input,filter,room,roomTone,dry,wet,master,envelope,roomDuration:duration,
       depth,calibration,params:controls(params)};
     updateMix(mix,mix.params,true);
     return mix;
@@ -476,9 +484,9 @@
     patch.update(session.params);
     return patch;
   }
-  function createSession(ctx,mode,params) {
+  function createSession(ctx,mode,params,options={}) {
     if (!MODES.some(x=>x.id===mode)) throw new Error("Unknown mode");
-    const mix=makeMix(ctx,params,mode);
+    const mix=makeMix(ctx,params,mode,options);
     const session={ctx,mode,mix,params:controls(params),index:0,next:ctx.currentTime+0.06};
     if(isContinuous(mode)) session.continuous=createContinuous(session);
     return session;
@@ -551,6 +559,7 @@
   function dispose(session) {
     if (!session) return;
     mute(session);
+    session.mix.envelope?.stop();
     const at=session.ctx.currentTime+0.065;
     for(const source of session.continuous?.sources||[]) {
       try { source.stop(at); } catch(_) {}
@@ -559,6 +568,7 @@
       for(const source of session.continuous?.sources||[]) {
         try { source.disconnect(); } catch(_) {}
       }
+      try { session.mix.envelope?.node.disconnect(); } catch(_) {}
       for(const key of ["input","filter","room","roomTone","dry","wet","master"]) {
         try { session.mix[key].disconnect(); } catch(_) {}
       }
