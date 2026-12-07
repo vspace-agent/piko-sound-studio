@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Electronic Sound Lab · Piko Sound Studio</title>
+<link rel="stylesheet" href="electronic-lab.css?v=b5acd747be50">
+<script src="electronic-synth.js?v=3bdae7eba9aa" defer></script>
+<script src="electronic-midi.js?v=689bd780aebf" defer></script>
+<script src="electronic-lab.js?v=e355e87f2f9b" defer></script>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">PIKO 🐦 SOUND STUDIO / MUSHROOM HOUSE 🍄</div>
+  <h1>Piko 🐦 Electronic<br><em>Sound Lab</em></h1>
+  <p class="subtitle">Eighteen sound machines: electronic instruments, free-running generators and acoustic instrument emulations. One small oscillator-based laboratory. Touch the controls, hear what happens, and capture the result.</p>
+  <div class="badges"><span>18 sound machines</span><span>Live synthesis</span><span>Live WAV recording</span><span>Local browser audio</span></div>
+</header>
+<nav class="piko-nav" aria-label="Studio navigation">
+  <a href="index.html">Audio Edit</a>
+  <a href="visual-analyzer.html">Visual Analyzer</a>
+  <a href="electronic-sound-lab.html" aria-current="page">Electronic Sound Lab</a>
+  <a href="record-library.html" target="_blank" rel="noopener noreferrer">Record Library</a>
+</nav>
+
+<section class="panel choose">
+  <div class="section-head"><div><div class="eyebrow">01 / INSTRUMENT</div><h2>Choose your sound machine</h2></div><div class="selected-indicator" id="selectedName">Deep Sub</div></div>
+  <h3 class="family-heading">Event-based synthesis</h3>
+  <p class="family-description">Individual notes and envelopes create discrete musical events. Nebula Pad overlaps sustained notes to create an ambient texture.</p>
+  <div class="instrument-grid" id="instrumentGrid" role="group" aria-label="Electronic sound type"></div>
+  <h3 class="family-heading">Continuous sound generators</h3>
+  <p class="family-description">Free-running oscillators, noise, modulation and overlapping grains create evolving sound textures without a melodic note sequence.</p>
+  <div class="instrument-grid" id="continuousGrid" role="group" aria-label="Continuous sound generators"></div>
+  <h3 class="family-heading">Acoustic instrument emulation</h3>
+  <p class="family-description">Harmonic synthesis and simplified physical models reproduce characteristic pipe, string and flute timbres without recorded samples. All four instruments support MIDI melodies.</p>
+  <div class="instrument-grid" id="acousticGrid" role="group" aria-label="Acoustic instrument emulations"></div>
+  <p class="mode-explanation" id="modeExplanation" aria-live="polite"></p>
+  <p class="hint">Each machine starts with simple synthesized sound, then shapes it with a different synthesis technique. Switch instruments to hear fundamentally different results.</p>
+</section>
+
+<section class="panel">
+  <div class="section-head"><div><div class="eyebrow">02 / CONTROL SURFACE</div><h2>Turn the sound</h2></div><button id="resetControls" class="secondary" type="button">Reset knobs</button></div>
+  <div class="control-grid">
+    <label class="control"><span class="control-head"><strong>Pitch</strong><output id="pitchValue">110 Hz</output></span><input id="pitch" type="range" min="55" max="440" step="1" value="110"><small>Fundamental frequency — low to high</small></label>
+    <label class="control"><span class="control-head"><strong>Character</strong><output id="characterValue">55%</output></span><input id="character" type="range" min="0" max="100" step="1" value="55"><small>Brightness, modulation, or texture</small></label>
+    <label class="control"><span class="control-head"><strong>Motion</strong><output id="motionValue">50%</output></span><input id="motion" type="range" min="0" max="100" step="1" value="50"><small>Pitch variation, movement, or attack</small></label>
+    <label class="control"><span class="control-head"><strong>Space</strong><output id="spaceValue">25%</output></span><input id="space" type="range" min="0" max="100" step="1" value="25"><small>Short echo and stereo ambience</small></label>
+    <label class="control"><span class="control-head"><strong>Tempo</strong><output id="tempoValue">108 BPM</output></span><input id="tempo" type="range" min="60" max="180" step="1" value="108"><small id="tempoHint">Speed of repeated notes or events</small></label>
+  </div>
+  <p class="hint">The controls are shared across instruments, but each instrument interprets them differently. In LIVE mode, moving a control changes the sound during playback.</p>
+</section>
+
+
+<section class="panel midi-panel">
+  <div class="section-head">
+    <div><div class="eyebrow">03 / MELODY SOURCE</div><h2>Play your own MIDI melody</h2></div>
+    <div class="selected-indicator">Same notes · 11 different sounds</div>
+  </div>
+  <div class="midi-source-grid">
+    <label class="midi-file-control" for="midiFile">
+      <strong>Choose a MIDI file (.mid / .midi)</strong>
+      <input id="midiFile" type="file" accept=".mid,.midi,audio/midi,audio/x-midi">
+      <small>Browser MIDI parser · local processing · maximum 1 MB / 180 seconds</small>
+    </label>
+    <label class="midi-file-control" for="midiPart">
+      <strong>Melody / instrument part</strong>
+      <select id="midiPart" disabled><option value="">Import a MIDI file first</option></select>
+      <small>Choose which MIDI instrument's notes to synthesize</small>
+    </label>
+  </div>
+  <label class="midi-enable"><input id="useMidi" type="checkbox" disabled>
+    <span><strong>Use imported MIDI melody</strong><small>Off: original synthesized patterns. On: exact MIDI note pitches, start times, durations, and velocities.</small></span>
+  </label>
+  <p id="midiModeHint" class="hint"></p>
+  <p id="midiStatus" class="hint" role="status" aria-live="polite">No MIDI loaded. All eighteen sound machines can play independently.</p>
+  <p class="hint">With MIDI enabled, LIVE loops the chosen part. The sound sliders still control each instrument's electronic character.</p>
+</section>
+
+<div class="transport-grid">
+  <section class="panel live">
+    <div class="eyebrow">04 / INSTANT EXPERIMENT</div>
+    <h2>LIVE · Play and move</h2>
+    <p>Press Play, then drag the sliders while sound is running. Triggered instruments shape new notes; continuous generators reshape the ongoing sound in real time.</p>
+    <div class="transport"><button type="button" class="play" id="liveStart">▶ Start live sound</button><button type="button" class="secondary" id="liveStop" disabled>■ Stop</button></div>
+    <div class="live-status"><span class="light" id="liveLight"></span><span id="liveStatus" role="status" aria-live="polite">Stopped · sound comes from your browser</span></div>
+  </section>
+  <section class="panel render">
+    <div class="eyebrow">05 / CAPTURE EXPERIMENT</div>
+    <h2>Save your experiment or record live</h2>
+    <div class="capture-tool">
+      <h3>01 · Experiment settings</h3>
+      <p>Save a self-contained JSON snapshot of the instrument, controls, melody source, selected part, and imported MIDI note events. Load it later to restore the experiment.</p>
+      <div class="transport">
+        <button type="button" class="render-button" id="saveExperiment">↓ Save Settings JSON</button>
+        <label class="secondary capture-upload">↑ Load Settings JSON
+          <input type="file" id="loadExperiment" accept=".json,application/json">
+        </label>
+      </div>
+      <p id="presetStatus" role="status" aria-live="polite">Ready to save or restore your experiment.</p>
+    </div>
+    <div class="capture-tool">
+      <h3>02 · Record live performance</h3>
+      <p>Capture the exact electronic instrument output while LIVE plays. Changes to sound controls are captured as they happen. No microphone or server upload.</p>
+      <div class="transport">
+        <button type="button" class="render-button" id="recordStart">● Start Recording</button>
+        <button type="button" class="secondary" id="recordStop" disabled>■ Stop Recording</button>
+      </div>
+      <p id="recordStatus" role="status" aria-live="polite">Ready · start the live sound or press Start Recording.</p>
+      <p class="hint">Maximum recording length: 120 seconds. Stopping creates a stereo PCM WAV for listening and download below.</p>
+    </div>
+  </section>
+</div>
+
+<section class="panel output" id="outputPanel" hidden>
+  <div class="eyebrow">06 / YOUR RECORDING</div>
+  <h2 id="outputTitle">Listen to your electronic sound</h2>
+  <audio id="outputAudio" controls preload="metadata"></audio>
+  <div class="output-actions"><a id="download" class="download" download="electronic-sound.wav">↓ Download stereo WAV</a><span id="outputInfo"></span></div>
+</section>
+
+<footer>🍄 Local experimental instrument · Web Audio API · No downloads or plug-ins needed to play · Your recordings and experiment settings remain on your device.</footer>
+</main>
+</body>
+</html>

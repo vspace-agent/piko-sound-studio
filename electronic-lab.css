@@ -1,0 +1,101 @@
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f8f7f1;--panel:#fffefa;--panel2:#fffefa;--stroke:#e5e7dc;--ink:#26352f;--muted:#657968;--mint:#496b53;--yellow:#b98461}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;background:radial-gradient(ellipse at 80% 5%,#eeeee5 0%,transparent 42%),var(--bg)}
+main{max-width:1180px;padding:45px 24px 70px;margin:auto}
+header{margin-bottom:34px}
+.eyebrow{font-size:11px;letter-spacing:2.4px;font-weight:800;color:var(--mint);margin-bottom:9px}
+h1{font-size:clamp(54px,8.4vw,108px);line-height:.96;letter-spacing:-5px;margin:12px 0 23px;font-weight:850}
+h1 em{font-weight:550;font-family:Georgia,serif;color:#496b53}
+.subtitle{max-width:700px;font-size:19px;color:#657968;margin-bottom:22px}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badges span,.selected-indicator{border:1px solid #d9ded4;background:#edf2e9;color:#496b53;border-radius:30px;padding:7px 12px;font-size:12px;font-weight:650}
+.panel{padding:27px 28px;border:1px solid var(--stroke);border-radius:20px;background:linear-gradient(145deg,#fffefa,#fffefa);margin-bottom:17px}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:19px}
+h2{font-size:clamp(23px,3vw,30px);letter-spacing:-.7px;margin:0 0 14px}
+.section-head h2{margin-bottom:0}
+.instrument-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.instrument{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:137px;border:1px solid #d9ded4;border-radius:12px;background:#fdfefa;color:var(--ink);padding:17px;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+.instrument:hover{background:#edf2e9;border-color:#74867c}
+.instrument[aria-pressed=true]{background:#e7efe4;border-color:var(--instrument-accent);box-shadow:inset 0 0 0 1px var(--instrument-accent)}
+.instrument strong{font-size:17px;line-height:1.3}
+.instrument small{color:#657968;font-size:12px;line-height:1.4}
+.instrument .indicator{height:5px;width:36px;border-radius:6px;background:var(--instrument-accent);margin-bottom:8px}
+.hint{font-size:13px;color:var(--muted);margin:19px 0 0}
+.control-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.control{border:1px solid #d9ded4;background:#f8f9f4;padding:17px;border-radius:12px;display:block}
+.control-head{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+output{color:var(--mint);font-weight:800}
+.control input{width:100%;margin:22px 0 14px;cursor:pointer;accent-color:#496b53}
+.control small{display:block;color:#657968;font-size:12px}
+button,.download{font:inherit;font-weight:800;border:1px solid #496b53;border-radius:11px;padding:12px 18px;cursor:pointer}
+.play,.render-button,.download{background:var(--mint);color:#ffffff}
+button:disabled{opacity:.42;cursor:not-allowed}
+.secondary{background:#fdfefa;color:#3d5546;border-color:#d9ded4}
+.transport-grid{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+.transport-grid .panel{min-width:0}
+.transport-grid p{color:var(--muted);min-height:73px}
+.transport{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.live-status{display:flex;align-items:center;gap:11px;margin-top:21px;color:#657968;font-size:13px}
+.light{height:11px;width:11px;border-radius:50%;background:#a8b1a7;box-shadow:0 0 0 3px #e5e7dc}
+.light.on{background:#62ad73;box-shadow:0 0 13px #83bd8f}
+
+select{font:inherit;color:#26352f;padding:7px 10px;border:1px solid #d9ded4;border-radius:8px;background:#fdfefa}
+
+.output audio{width:100%;margin:11px 0 19px}
+.output-actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+.download{display:inline-block;text-decoration:none}
+#outputInfo{font-size:13px;color:var(--muted)}
+footer{color:#839087;font-size:12px;text-align:center;margin-top:30px}
+@media(max-width:850px){.instrument-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.transport-grid{grid-template-columns:1fr}}
+@media(max-width:540px){main{padding:25px 14px 45px}.panel{padding:20px 17px}.instrument-grid{grid-template-columns:1fr}.control-grid{grid-template-columns:1fr}h1{letter-spacing:-2px}.section-head{align-items:flex-start;flex-direction:column}}
+
+/* The melody panel uses only native file, select, and checkbox controls. */
+.midi-source-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.midi-file-control{display:flex;flex-direction:column;gap:11px;background:#f8f9f4;border:1px solid #d9ded4;border-radius:12px;padding:17px}
+.midi-file-control strong{font-size:15px}
+.midi-file-control small,.midi-enable small{display:block;color:#657968;font-size:12px}
+.midi-file-control input[type=file]{font:inherit;font-size:13px;width:100%;max-width:100%;color:#3d5546}
+.midi-file-control select{max-width:100%;width:100%}
+.midi-enable{display:flex;align-items:center;gap:13px;margin-top:16px;padding:14px 17px;border-radius:12px;border:1px solid #d9ded4;cursor:pointer;background:#edf2e9}
+.midi-enable input{width:20px;height:20px;accent-color:#496b53;flex-shrink:0}
+.midi-enable strong{display:block}
+@media(max-width:650px){.midi-source-grid{grid-template-columns:1fr}}
+
+/* Educational synthesis families */
+.family-heading{font-size:19px;color:var(--mint);margin:24px 0 5px}
+.family-description{font-size:14px;color:var(--muted);margin:0 0 15px}
+.mode-explanation{border-left:3px solid var(--mint);background:#f8f9f4;padding:14px 16px;color:#3d5546;border-radius:4px 10px 10px 4px;font-size:14px;margin:20px 0 0}
+#continuousGrid .instrument{min-height:155px}
+
+/* Browser-local experiment snapshots and live recording. */
+.capture-tool{border:1px solid #e5e7dc;border-radius:15px;padding:18px;margin-top:18px;background:#f8f9f4}
+.capture-tool h3{margin:0 0 8px;font-size:19px;color:#496b53}
+.capture-tool p{margin:8px 0 15px}
+.capture-tool .transport{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.capture-upload{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;min-height:44px;padding:10px 15px;border-radius:10px}
+.capture-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#recordStart{background:#ad514b;color:#ffffff}
+#recordStart:disabled,#recordStop:disabled{opacity:.55;cursor:not-allowed}
+#recordStatus,#presetStatus{overflow-wrap:anywhere}
+
+#acousticGrid .instrument{min-height:155px}
+
+/* Piko interface alignment */
+body{background:var(--bg)}
+main{max-width:1080px}
+header{margin-bottom:22px}
+h1{font-family:Georgia,serif;font-size:clamp(45px,8vw,74px);font-weight:400;letter-spacing:-.055em;line-height:1.05}
+h1 em{font-weight:400;font-style:normal}
+h2{font-family:Georgia,serif;font-weight:400}
+.eyebrow{color:#74867c;font-weight:600}
+.panel{background:var(--panel);border-radius:18px}
+.instrument{font-weight:400}
+.instrument[aria-pressed=true]{border-color:#496b53;box-shadow:inset 0 0 0 1px #496b53}
+.piko-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
+.piko-nav a{display:inline-flex;align-items:center;padding:10px 15px;min-height:44px;border:1px solid #d9ded4;border-radius:10px;background:#fdfefa;color:#3d5546;text-decoration:none;font-size:14px}
+.piko-nav a[aria-current=page]{background:#496b53;color:white;border-color:#496b53}
+.transport-grid p{min-height:0}
+.midi-file-control{min-width:0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #496b53;outline-offset:3px}
+[hidden]{display:none!important}
