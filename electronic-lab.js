@@ -12,7 +12,9 @@
   let midiData = null;
   let midiImportedFile = "";
   let midiImportTicket = 0;
-  let midiSourceRestart = Promise.resolve();
+  let activeControl="character";
+  let transportBusy=false;
+  let performanceModes=new Set();
 
   // Browser-only experiment serialization. MIDI notes are embedded, not linked.
   const PRESET_KIND="mushroom-electronic-sound-lab";
@@ -25,8 +27,9 @@
     wavURL=recordedURL;
     el("outputAudio").src=wavURL;
     el("download").href=wavURL;
-    el("download").download="mushroom-electronic-live-"+selected+"-"+Math.round(seconds)+"s.wav";
-    el("outputTitle").textContent="Your live performance · "+synth.modes.find(x=>x.id===selected).title;
+    const label=performanceModes.size>1?"multi-instrument":selected;
+    el("download").download="mushroom-electronic-live-"+label+"-"+Math.round(seconds)+"s.wav";
+    el("outputTitle").textContent="Your live performance · "+(performanceModes.size>1?"Multiple instruments":synth.modes.find(x=>x.id===selected).title);
     el("outputInfo").textContent=seconds.toFixed(2)+" sec · stereo 44.1 kHz PCM WAV · "+(blob.size/1048576).toFixed(1)+" MiB";
     el("outputPanel").hidden=false;
   }
@@ -142,20 +145,21 @@
   async function startRecording(){
     if(recording||recordStopPromise||preparingRecording) return;
     preparingRecording=true;
-    el("recordStart").disabled=true;
+    syncTransport();
     try {
     if(!live) await startLive();
     if(!live) throw new Error("Live sound could not start");
     if(!live.ctx.audioWorklet) throw new Error("AudioWorklet unavailable in this browser");
-    const {ctx,session}=live;
+    const {ctx,bus}=live;
     await ctx.audioWorklet.addModule("./electronic-capture.js");
     if(!live||live.ctx!==ctx) throw new Error("Live playback changed during recording setup");
     const node=new AudioWorkletNode(ctx,"mushroom-capture-processor",{
       numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]
     });
     const chunks=[];
-    const capture={ctx,node,chunks,frames:0,startedAt:ctx.currentTime,maxFrames:ctx.sampleRate*120,
+    const capture={ctx,bus,node,chunks,frames:0,startedAt:ctx.currentTime,maxFrames:ctx.sampleRate*120,
       stopped:false,timeout:null,finish:null};
+    performanceModes=new Set([selected]);
     recording=capture;
     const completion=new Promise(resolve=>capture.finish=resolve);
     capture.completion=completion;
@@ -175,18 +179,17 @@
         capture.finish();
       }
     };
-    session.mix.master.connect(node);
+    bus.connect(node);
     // Silent worklet output keeps the processing graph alive.
     node.connect(ctx.destination);
     capture.timeout=setTimeout(()=>{
       if(recording===capture) stopRecording().catch(()=>{});
     },120100);
-    el("recordStart").disabled=true;
-    el("recordStop").disabled=false;
+    syncTransport();
     el("recordStatus").textContent="● Recording live output · press Stop Recording to save WAV";
     } finally {
       preparingRecording=false;
-      if(!recording) el("recordStart").disabled=false;
+      syncTransport();
     }
   }
   async function stopRecording(){
@@ -195,7 +198,7 @@
     if(!capture) return;
     capture.stopped=true;
     clearTimeout(capture.timeout);
-    el("recordStop").disabled=true;
+    syncTransport();
     el("recordStatus").textContent="Finalizing live WAV…";
     recordStopPromise=(async()=>{
       try{
@@ -218,12 +221,12 @@
         showRecorded(blob,frames/capture.ctx.sampleRate);
         el("recordStatus").textContent="Live recording ready · listen and download WAV below.";
       } finally{
+        try{capture.bus.disconnect(capture.node);}catch(_){}
         try{capture.node.disconnect();}catch(_){}
         try{capture.node.port.close();}catch(_){}
         if(recording===capture) recording=null;
         recordStopPromise=null;
-        el("recordStart").disabled=false;
-        el("recordStop").disabled=true;
+        syncTransport();
       }
     })();
     return recordStopPromise;
@@ -260,12 +263,7 @@
     return total;
   }
   function restartLiveForMelody() {
-    // Serialize live restarts to avoid overlapping AudioContexts.
-    midiSourceRestart=midiSourceRestart.then(async()=>{
-      if (!live) return;
-      await stopLive();
-      await startLive();
-    }).catch(showLiveError);
+    try { if(live) switchSession(); } catch(error) { showLiveError(error); }
   }
   async function importMidi(file) {
     const ticket=++midiImportTicket;
@@ -316,6 +314,12 @@
       const suffix = id==="pitch" ? " Hz" : id==="tempo" ? " BPM" : "%";
       el(id+"Value").value = el(id).value+suffix;
     }
+    const input=el(activeControl);
+    const fraction=(Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min));
+    el("performanceValue").value=activeControl[0].toUpperCase()+activeControl.slice(1)+" · "+el(activeControl+"Value").value;
+    for(const pad of document.querySelectorAll(".instrument")) {
+      pad.style.setProperty("--pad-value",fraction*100+"%");
+    }
   }
   function updateModeControls() {
     const continuous=synth.isContinuous(selected);
@@ -339,73 +343,148 @@
       ? "Continuous synthesis · free-running sound. "
       : mode.family==="acoustic"?"Acoustic instrument emulation · synthesized musical notes. ":"Event-based synthesis · triggered notes. ")+mode.description;
 
-    if (live) {
-      // Changing machines starts a fresh live session rather than overlapping sounds.
-      stopLive().then(startLive).catch(e=>showLiveError(e));
-    }
+    updateLabels();
+    if(live && live.session.mode!==selected) switchSession();
+  }
+  function syncTransport() {
+    const play=el("liveStart"),rec=el("recordStart");
+    const capturing=Boolean(recording&&!recording.stopped);
+    play.textContent=live?"■ Stop":"▶ Play";
+    play.setAttribute("aria-pressed",String(Boolean(live)));
+    rec.textContent=capturing?"■ Stop recording":"● Record";
+    rec.setAttribute("aria-pressed",String(capturing));
+    play.disabled=transportBusy||preparingRecording;
+    rec.disabled=transportBusy||preparingRecording||Boolean(recordStopPromise)||Boolean(recording?.stopped);
+    el("liveLight").classList.toggle("on",Boolean(live));
   }
   function showLiveError(error) {
     el("liveStatus").textContent="Audio error: "+error.message;
-    el("liveStart").disabled=false;
-    el("liveStop").disabled=true;
-    el("liveLight").classList.remove("on");
+    syncTransport();
+  }
+  function connectSession(ctx,bus) {
+    const session=makeSession(ctx,selected,values());
+    session.mix.master.disconnect(ctx.destination);
+    session.mix.master.connect(bus);
+    return session;
+  }
+  function switchSession() {
+    if(!live) return;
+    const old=live.session;
+    const next=connectSession(live.ctx,live.bus);
+    try { scheduleSession(next,live.ctx.currentTime+0.12); }
+    catch(error) { synth.dispose(next); throw error; }
+    live.session=next;
+    synth.dispose(old);
+    if(recording) performanceModes.add(selected);
   }
   async function stopLive() {
-    if(recording||recordStopPromise) await stopRecording();
-    if (timer!==null) {clearInterval(timer);timer=null;}
-    const old=live;live=null;
-    el("liveStart").disabled=false;
-    el("liveStop").disabled=true;
-    el("liveLight").classList.remove("on");
-    el("liveStatus").textContent="Stopped · use Play to hear changes live";
-    if (old) {
-      synth.mute(old.session);
-      await new Promise(resolve=>setTimeout(resolve,35));
-      await old.ctx.close();
+    try {
+      if(recording||recordStopPromise) await stopRecording();
+    } finally {
+      if(timer!==null){clearInterval(timer);timer=null;}
+      const old=live;live=null;
+      if(old) {
+        synth.dispose(old.session);
+        await new Promise(resolve=>setTimeout(resolve,70));
+        await old.ctx.close();
+      }
+      el("liveStatus").textContent="Stopped";
+      syncTransport();
     }
   }
   async function startLive() {
-    if (live) return;
-    if (timer!==null) {clearInterval(timer);timer=null;}
+    if(live) return;
     const Context=window.AudioContext||window.webkitAudioContext;
-    if (!Context) throw new Error("Web Audio unavailable in this browser");
+    if(!Context) throw new Error("Web Audio unavailable in this browser");
     const ctx=new Context({sampleRate:44100});
     try {
       await ctx.resume();
-      const session=makeSession(ctx,selected,values());
-      live={ctx,session};
+      const bus=ctx.createGain();
+      bus.connect(ctx.destination);
+      const session=connectSession(ctx,bus);
+      live={ctx,bus,session};
       scheduleSession(session,ctx.currentTime+0.12);
       timer=setInterval(()=>{
-        if (!live || ctx.state==="closed") return;
-        try {
-          scheduleSession(session,ctx.currentTime+0.13);
-        } catch (error) {
-          stopLive().catch(()=>{});
-          showLiveError(error);
-        }
+        if(!live||live.ctx!==ctx||ctx.state==="closed") return;
+        try { scheduleSession(live.session,ctx.currentTime+0.13); }
+        catch(error){stopLive().catch(()=>{});showLiveError(error);}
       },35);
-      el("liveStart").disabled=true;
-      el("liveStop").disabled=false;
-      el("liveLight").classList.add("on");
-      el("liveStatus").textContent="LIVE · drag the sliders and listen";
-    } catch (error) {
+      el("liveStatus").textContent="LIVE";
+      syncTransport();
+    } catch(error) {
+      live=null;
+      if(timer!==null){clearInterval(timer);timer=null;}
       await ctx.close().catch(()=>{});
       throw error;
     }
   }
-  for (const mode of synth.modes) {
+  const padHues=[158,65,224,276,24,342,192,178,43,245,110,306,211,12,48,199,31,86];
+  function selectPad(mode) {
+    if(selected===mode.id) return;
+    selected=mode.id;
+    showMode();
+  }
+  for(const [index,mode] of synth.modes.entries()) {
     const button=document.createElement("button");
     button.type="button";
     button.className="instrument";
     button.dataset.mode=mode.id;
-    button.style.setProperty("--instrument-accent",mode.color);
+    button.style.setProperty("--pad-hue",padHues[index]);
     button.setAttribute("aria-pressed",String(selected===mode.id));
-    const accent=document.createElement("span");accent.className="indicator";
-    const title=document.createElement("strong");title.textContent=mode.title;
-    const description=document.createElement("small");description.textContent=mode.description;
-    button.append(accent,title,description);
-    button.addEventListener("click",()=>{selected=mode.id;showMode();});
-    el(mode.family==="continuous"?"continuousGrid":mode.family==="acoustic"?"acousticGrid":"instrumentGrid").appendChild(button);
+    button.setAttribute("aria-label",mode.title+". "+mode.description);
+    const title=document.createElement("strong");
+    title.textContent=mode.title.replace(/^\\d+ · /,"");
+    const marker=document.createElement("span");
+    marker.className="pad-marker";
+    marker.setAttribute("aria-hidden","true");
+    button.append(title,marker);
+    let pointer=null;
+    function moveValue(event) {
+      const rect=button.getBoundingClientRect();
+      const fraction=Math.max(0,Math.min(1,(rect.bottom-event.clientY)/rect.height));
+      const input=el(activeControl);
+      input.value=Math.round(Number(input.min)+fraction*(Number(input.max)-Number(input.min)));
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+    button.addEventListener("pointerdown",event=>{
+      if(!event.isPrimary||event.button!==0||pointer!==null) return;
+      event.preventDefault();
+      pointer=event.pointerId;
+      button.setPointerCapture(pointer);
+      button.focus({preventScroll:true});
+      try { selectPad(mode);moveValue(event); } catch(error) { showLiveError(error); }
+    });
+    button.addEventListener("pointermove",event=>{
+      if(event.pointerId===pointer) moveValue(event);
+    });
+    for(const type of ["pointerup","pointercancel","lostpointercapture"]) {
+      button.addEventListener(type,event=>{
+        if(event.pointerId!==pointer) return;
+        if(type==="pointerup") moveValue(event);
+        pointer=null;
+      });
+    }
+    button.addEventListener("click",event=>{
+      if(event.detail===0) selectPad(mode);
+    });
+    button.addEventListener("keydown",event=>{
+      if(!["ArrowUp","ArrowDown","Home","End"].includes(event.key)) return;
+      event.preventDefault();
+      selectPad(mode);
+      const input=el(activeControl);
+      input.value=event.key==="Home"?input.min:event.key==="End"?input.max:
+        Number(input.value)+(event.key==="ArrowUp"?1:-1)*Number(input.step);
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    el("instrumentGrid").appendChild(button);
+  }
+  for(const button of document.querySelectorAll("[data-control]")) {
+    button.addEventListener("click",()=>{
+      activeControl=button.dataset.control;
+      for(const other of document.querySelectorAll("[data-control]"))
+        other.setAttribute("aria-pressed",String(other===button));
+      updateLabels();
+    });
   }
   for (const id of controlIds) {
     el(id).addEventListener("input",()=>{
@@ -418,8 +497,17 @@
     updateLabels();
     if (live) synth.change(live.session,values());
   });
-  el("liveStart").addEventListener("click",()=>{startLive().catch(showLiveError);});
-  el("liveStop").addEventListener("click",()=>{stopLive().catch(showLiveError);});
+  async function toggleTransport(action,onError) {
+    if(transportBusy||preparingRecording) return;
+    transportBusy=true;
+    syncTransport();
+    try { await action(); }
+    catch(error) { onError(error); }
+    finally { transportBusy=false;syncTransport(); }
+  }
+  el("liveStart").addEventListener("click",()=>{
+    toggleTransport(()=>live?stopLive():startLive(),showLiveError);
+  });
   el("saveExperiment").addEventListener("click",saveExperiment);
   el("loadExperiment").addEventListener("change",()=>{
     const file=el("loadExperiment").files[0]||null;
@@ -427,12 +515,7 @@
     loadExperiment(file);
   });
   el("recordStart").addEventListener("click",()=>{
-    startRecording().catch(error=>{
-      el("recordStatus").textContent="Recording failed: "+error.message;
-    });
-  });
-  el("recordStop").addEventListener("click",()=>{
-    stopRecording().catch(error=>{
+    toggleTransport(()=>recording?stopRecording():startRecording(),error=>{
       el("recordStatus").textContent="Recording failed: "+error.message;
     });
   });

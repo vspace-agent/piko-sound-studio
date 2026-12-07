@@ -4,18 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=b5acd747be50">
-<script src="electronic-synth.js?v=3bdae7eba9aa" defer></script>
+<link rel="stylesheet" href="electronic-lab.css?v=a8019174e48c">
+<script src="electronic-synth.js?v=897e87c66ad4" defer></script>
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
-<script src="electronic-lab.js?v=e355e87f2f9b" defer></script>
+<script src="electronic-lab.js?v=8d46fb0b8a35" defer></script>
 </head>
 <body>
 <main>
 <header>
   <div class="eyebrow">PIKO 🐦 SOUND STUDIO / MUSHROOM HOUSE 🍄</div>
   <h1>Piko 🐦 Electronic<br><em>Sound Lab</em></h1>
-  <p class="subtitle">Eighteen sound machines: electronic instruments, free-running generators and acoustic instrument emulations. One small oscillator-based laboratory. Touch the controls, hear what happens, and capture the result.</p>
-  <div class="badges"><span>18 sound machines</span><span>Live synthesis</span><span>Live WAV recording</span><span>Local browser audio</span></div>
+
 </header>
 <nav class="piko-nav" aria-label="Studio navigation">
   <a href="index.html">Audio Edit</a>
@@ -24,23 +23,36 @@
   <a href="record-library.html" target="_blank" rel="noopener noreferrer">Record Library</a>
 </nav>
 
-<section class="panel choose">
-  <div class="section-head"><div><div class="eyebrow">01 / INSTRUMENT</div><h2>Choose your sound machine</h2></div><div class="selected-indicator" id="selectedName">Deep Sub</div></div>
-  <h3 class="family-heading">Event-based synthesis</h3>
-  <p class="family-description">Individual notes and envelopes create discrete musical events. Nebula Pad overlaps sustained notes to create an ambient texture.</p>
-  <div class="instrument-grid" id="instrumentGrid" role="group" aria-label="Electronic sound type"></div>
-  <h3 class="family-heading">Continuous sound generators</h3>
-  <p class="family-description">Free-running oscillators, noise, modulation and overlapping grains create evolving sound textures without a melodic note sequence.</p>
-  <div class="instrument-grid" id="continuousGrid" role="group" aria-label="Continuous sound generators"></div>
-  <h3 class="family-heading">Acoustic instrument emulation</h3>
-  <p class="family-description">Harmonic synthesis and simplified physical models reproduce characteristic pipe, string and flute timbres without recorded samples. All four instruments support MIDI melodies.</p>
-  <div class="instrument-grid" id="acousticGrid" role="group" aria-label="Acoustic instrument emulations"></div>
-  <p class="mode-explanation" id="modeExplanation" aria-live="polite"></p>
-  <p class="hint">Each machine starts with simple synthesized sound, then shapes it with a different synthesis technique. Switch instruments to hear fundamentally different results.</p>
+<section class="panel choose performance-console">
+  <div class="performance-toolbar">
+    <div class="performance-transport">
+      <button type="button" class="play" id="liveStart" aria-pressed="false">▶ Play</button>
+      <button type="button" id="recordStart" aria-pressed="false">● Record</button>
+    </div>
+    <div class="performance-status">
+      <span class="light" id="liveLight"></span>
+      <span id="liveStatus" role="status">Stopped</span>
+      <span id="recordStatus" role="status">Ready to record</span>
+    </div>
+    <div class="controller-select" role="group" aria-label="Active performance controller">
+      <button type="button" data-control="pitch" aria-pressed="false">Pitch</button>
+      <button type="button" data-control="character" aria-pressed="true">Character</button>
+      <button type="button" data-control="motion" aria-pressed="false">Motion</button>
+      <button type="button" data-control="space" aria-pressed="false">Space</button>
+      <button type="button" data-control="tempo" aria-pressed="false">Tempo</button>
+    </div>
+    <div class="performance-readout">
+      <strong id="selectedName">Deep Sub</strong>
+      <output id="performanceValue">Character · 55%</output>
+    </div>
+  </div>
+  <div class="instrument-grid chromatic-grid" id="instrumentGrid" role="group" aria-label="Eighteen playable sound pads"></div>
+  <p class="mode-explanation" id="modeExplanation"></p>
+  <p class="hint">Select a sound pad. Drag upward to increase the active controller, downward to decrease it.</p>
 </section>
 
 <section class="panel">
-  <div class="section-head"><div><div class="eyebrow">02 / CONTROL SURFACE</div><h2>Turn the sound</h2></div><button id="resetControls" class="secondary" type="button">Reset knobs</button></div>
+  <div class="section-head"><div><div class="eyebrow">02 / DETAILED CONTROLS</div><h2>Turn the sound</h2></div><button id="resetControls" class="secondary" type="button">Reset knobs</button></div>
   <div class="control-grid">
     <label class="control"><span class="control-head"><strong>Pitch</strong><output id="pitchValue">110 Hz</output></span><input id="pitch" type="range" min="55" max="440" step="1" value="110"><small>Fundamental frequency — low to high</small></label>
     <label class="control"><span class="control-head"><strong>Character</strong><output id="characterValue">55%</output></span><input id="character" type="range" min="0" max="100" step="1" value="55"><small>Brightness, modulation, or texture</small></label>
@@ -77,18 +89,9 @@
   <p class="hint">With MIDI enabled, LIVE loops the chosen part. The sound sliders still control each instrument's electronic character.</p>
 </section>
 
-<div class="transport-grid">
-  <section class="panel live">
-    <div class="eyebrow">04 / INSTANT EXPERIMENT</div>
-    <h2>LIVE · Play and move</h2>
-    <p>Press Play, then drag the sliders while sound is running. Triggered instruments shape new notes; continuous generators reshape the ongoing sound in real time.</p>
-    <div class="transport"><button type="button" class="play" id="liveStart">▶ Start live sound</button><button type="button" class="secondary" id="liveStop" disabled>■ Stop</button></div>
-    <div class="live-status"><span class="light" id="liveLight"></span><span id="liveStatus" role="status" aria-live="polite">Stopped · sound comes from your browser</span></div>
-  </section>
-  <section class="panel render">
-    <div class="eyebrow">05 / CAPTURE EXPERIMENT</div>
-    <h2>Save your experiment or record live</h2>
-    <div class="capture-tool">
+<section class="panel render">
+  <h2>Experiment settings</h2>
+  <div class="capture-tool">
       <h3>01 · Experiment settings</h3>
       <p>Save a self-contained JSON snapshot of the instrument, controls, melody source, selected part, and imported MIDI note events. Load it later to restore the experiment.</p>
       <div class="transport">
@@ -99,18 +102,8 @@
       </div>
       <p id="presetStatus" role="status" aria-live="polite">Ready to save or restore your experiment.</p>
     </div>
-    <div class="capture-tool">
-      <h3>02 · Record live performance</h3>
-      <p>Capture the exact electronic instrument output while LIVE plays. Changes to sound controls are captured as they happen. No microphone or server upload.</p>
-      <div class="transport">
-        <button type="button" class="render-button" id="recordStart">● Start Recording</button>
-        <button type="button" class="secondary" id="recordStop" disabled>■ Stop Recording</button>
-      </div>
-      <p id="recordStatus" role="status" aria-live="polite">Ready · start the live sound or press Start Recording.</p>
-      <p class="hint">Maximum recording length: 120 seconds. Stopping creates a stereo PCM WAV for listening and download below.</p>
-    </div>
-  </section>
-</div>
+  <p class="hint">Live recordings are limited to 120 seconds. Stereo WAV stays on your device.</p>
+</section>
 
 <section class="panel output" id="outputPanel" hidden>
   <div class="eyebrow">06 / YOUR RECORDING</div>

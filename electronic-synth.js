@@ -82,7 +82,7 @@
     filter.connect(delay);delay.connect(wet);wet.connect(master);
     delay.connect(feedback);feedback.connect(delay);
     master.connect(ctx.destination);
-    const mix={ctx,input,filter,wet,master,params:controls(params)};
+    const mix={ctx,input,filter,delay,feedback,wet,master,params:controls(params)};
     updateMix(mix,mix.params);
     return mix;
   }
@@ -458,6 +458,22 @@
     updateMix(session.mix,session.params);
     if(session.continuous) session.continuous.update(session.params);
   }
+  function dispose(session) {
+    if (!session) return;
+    mute(session);
+    const at=session.ctx.currentTime+0.065;
+    for(const source of session.continuous?.sources||[]) {
+      try { source.stop(at); } catch(_) {}
+    }
+    setTimeout(()=>{
+      for(const source of session.continuous?.sources||[]) {
+        try { source.disconnect(); } catch(_) {}
+      }
+      for(const key of ["input","filter","delay","feedback","wet","master"]) {
+        try { session.mix[key].disconnect(); } catch(_) {}
+      }
+    },100);
+  }
   function mute(session) {
     if (!session) return;
     session.mix.master.gain.setTargetAtTime(0,session.ctx.currentTime,0.012);
@@ -481,6 +497,6 @@
     return new Blob([ab],{type:"audio/wav"});
   }
   return (window.ElectronicSoundEngine={
-    modes:MODES,isContinuous,controls,createSession,scheduleUntil,createMidiSession,scheduleMidiUntil,change,mute,wav
+    modes:MODES,isContinuous,controls,createSession,scheduleUntil,createMidiSession,scheduleMidiUntil,change,mute,dispose,wav
   });
 })();
