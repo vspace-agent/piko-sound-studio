@@ -38,7 +38,8 @@
     character:clamp(x.character,0,100),
     motion:clamp(x.motion,0,100),
     space:clamp(x.space,0,100),
-    tempo:clamp(x.tempo,60,180)
+    tempo:clamp(x.tempo,60,180),
+    volume:clamp(x.volume??100,0,100)
   });
   const noiseCache = new WeakMap();
   function noise(ctx) {
@@ -70,29 +71,78 @@
     g.connect(destination);
     return g;
   }
-  function makeMix(ctx,params) {
+  // Per-instrument spatial profiles and preliminary gain calibration.
+  // Volume is independent of timbre and available to future polyphonic sessions.
+  const profiles={
+    sub:[0.9,0.28,1.05],acid:[1.5,0.42,1.25],
+    fm:[2.2,0.55,0.95],pad:[4.0,0.75,0.8],
+    pulse:[0.8,0.35,1.2],glitch:[1.3,0.45,1.5],
+    bells:[4.2,0.75,0.7],ocean:[4.5,0.8,1.0],
+    wind:[3.5,0.7,1.6],magnetic:[3.2,0.65,0.9],
+    circuit:[2.0,0.5,0.95],cloud:[4.8,0.8,1.3],
+    gravity:[3.8,0.7,1.0],resonance:[3.8,0.7,6.0],
+    organ:[5.5,0.9,0.8],harp:[3.6,0.7,1.0],
+    balalaika:[1.5,0.5,1.05],bamboo:[3.2,0.65,0.75]
+  };
+  const roomCache=new WeakMap();
+  function roomImpulse(ctx,duration){
+    let cache=roomCache.get(ctx);
+    if(!cache){cache=new Map();roomCache.set(ctx,cache);}
+    if(cache.has(duration))return cache.get(duration);
+    const length=Math.ceil(duration*ctx.sampleRate);
+    const impulse=ctx.createBuffer(2,length,ctx.sampleRate);
+    for(let channel=0;channel<2;channel++){
+      const data=impulse.getChannelData(channel);
+      let seed=1234567+channel*76543,previous=0;
+      for(let i=0;i<length;i++){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        const t=i/ctx.sampleRate;
+        const noise=seed/4294967296*2-1;
+        previous=0.65*previous+0.35*noise;
+        const fade=Math.min(1,t/0.025);
+        data[i]=previous*fade*Math.exp(-6.9*t/duration);
+      }
+      [0.031,0.047,0.071,0.113].forEach((time,i)=>{
+        const n=Math.floor((time+channel*0.006)*ctx.sampleRate);
+        if(n<length)data[n]+=0.5/(i+1);
+      });
+    }
+    cache.set(duration,impulse);
+    return impulse;
+  }
+  function makeMix(ctx,params,mode) {
     const input=ctx.createGain();
     const filter=ctx.createBiquadFilter();
     filter.type="lowpass";filter.Q.value=0.45;
-    const delay=ctx.createDelay(0.6);delay.delayTime.value=0.23;
-    const feedback=ctx.createGain();feedback.gain.value=0.19;
-    const wet=ctx.createGain(),master=ctx.createGain();
-    master.gain.value=0.65;
-    input.connect(filter);filter.connect(master);
-    filter.connect(delay);delay.connect(wet);wet.connect(master);
-    delay.connect(feedback);feedback.connect(delay);
+    const [duration,depth,calibration]=profiles[mode];
+    const room=ctx.createConvolver();
+    room.buffer=roomImpulse(ctx,duration);
+    const roomTone=ctx.createBiquadFilter();
+    roomTone.type="lowpass";roomTone.Q.value=0.5;
+    const dry=ctx.createGain(),wet=ctx.createGain(),master=ctx.createGain();
+    input.connect(filter);
+    filter.connect(dry);dry.connect(master);
+    filter.connect(room);room.connect(roomTone);
+    roomTone.connect(wet);wet.connect(master);
     master.connect(ctx.destination);
-    const mix={ctx,input,filter,delay,feedback,wet,master,params:controls(params)};
-    updateMix(mix,mix.params);
+    const mix={ctx,input,filter,room,roomTone,dry,wet,master,
+      depth,calibration,params:controls(params)};
+    updateMix(mix,mix.params,true);
     return mix;
   }
-  function updateMix(mix,params) {
-    const p=controls(params);
+  function updateMix(mix,params,initial=false) {
+    const p=controls(params),t=mix.ctx.currentTime;
     mix.params=p;
-    const t=mix.ctx.currentTime;
-    mix.filter.frequency.setTargetAtTime(
-      Math.min(17000,1600+p.character*100),t,0.025);
-    mix.wet.gain.setTargetAtTime(p.space/100*0.52,t,0.025);
+    const set=(param,value)=>{
+      if(initial)param.setValueAtTime(value,t);
+      else param.setTargetAtTime(value,t,0.035);
+    };
+    const space=p.space/100;
+    set(mix.filter.frequency,Math.min(17000,1600+p.character*100));
+    set(mix.dry.gain,1-0.35*space);
+    set(mix.wet.gain,space*mix.depth*1.15);
+    set(mix.roomTone.frequency,8000-5500*space);
+    set(mix.master.gain,0.65*mix.calibration*p.volume/100);
   }
   function spacing(mode,p) {
     const beat=60/p.tempo;
@@ -168,9 +218,17 @@
     const out=bus.input;
     if(mode==="organ") {
       const length=held===null?beat*1.85:held;
-      const release=0.16+motion*0.18;
+      const release=0.12+motion*0.35;
       const e=sustainedEnvelope(ctx,out,at,length,0.045,release,0.19);
       const registers=[[0.5,0.24],[1,0.72],[2,0.32],[3,0.16],[4,0.09],[5,0.05],[8,0.035]];
+      const tremolo=ctx.createOscillator(),tremoloDepth=ctx.createGain();
+      const expression=ctx.createGain();
+      expression.gain.value=1-motion*0.3;
+      tremolo.frequency.value=3.5+motion*4;
+      tremoloDepth.gain.value=motion*0.3;
+      tremolo.connect(tremoloDepth);tremoloDepth.connect(expression.gain);
+      e.disconnect();e.connect(expression);expression.connect(out);
+      tremolo.start(at);tremolo.stop(at+length+release+0.02);
       registers.forEach(([ratio,level],i)=>{
         if(note*ratio>=ctx.sampleRate*0.45) return;
         oscillator(ctx,e,"sine",note*ratio,at,at+length+release+0.02,
@@ -191,9 +249,9 @@
       const e=sustainedEnvelope(ctx,out,at,length,0.065+motion*0.04,release,0.22);
       const vibrato=ctx.createOscillator(),depth=ctx.createGain();
       vibrato.type="sine";vibrato.frequency.value=4.2+motion*1.7;
-      depth.gain.value=4+motion*22;
+      depth.gain.value=motion*65;
       vibrato.connect(depth);
-      [[1,0.8],[2,0.10+character*0.13],[3,0.035+character*0.09],[4,0.025*character]].forEach(([ratio,level])=>{
+      [[1,0.8],[2,0.04+character*0.38],[3,0.035+character*0.09],[4,0.025*character]].forEach(([ratio,level])=>{
         if(note*ratio>=ctx.sampleRate*0.45) return;
         const voice=oscillator(ctx,e,"sine",note*ratio,at,end,level);
         depth.connect(voice.o.detune);
@@ -208,8 +266,23 @@
     } else if (mode==="sub") {
       const length=held===null ? Math.min(1.25,beat*0.88) : Math.max(0.14,held);
       const e=envelope(ctx,out,at,0.012,Math.max(0.14,length-0.012),0.47);
-      oscillator(ctx,e,"sine",note/2,at,at+length+0.035,0.85);
-      oscillator(ctx,e,"triangle",note,at,at+length+0.035,0.10+character*0.27);
+      const fundamental=oscillator(ctx,e,"sine",note/2,at,at+length+0.035,0.85);
+      const bend=ctx.createOscillator(),bendDepth=ctx.createGain();
+      bend.frequency.value=2+motion*8;
+      bendDepth.gain.value=motion*180;
+      const pulse=ctx.createOscillator(),pulseDepth=ctx.createGain();
+      const expression=ctx.createGain();
+      expression.gain.value=1-motion*0.35;
+      pulse.frequency.value=3+motion*9;
+      pulseDepth.gain.value=motion*0.35;
+      pulse.connect(pulseDepth);pulseDepth.connect(expression.gain);
+      e.disconnect();e.connect(expression);expression.connect(out);
+      pulse.start(at);pulse.stop(at+length+0.035);
+      bend.connect(bendDepth);bendDepth.connect(fundamental.o.detune);
+      bend.start(at);bend.stop(at+length+0.035);
+      oscillator(ctx,e,"triangle",note,at,at+length+0.035,0.04+character*0.55);
+      oscillator(ctx,e,"sine",note*1.5,at,at+length+0.035,character*0.23);
+      oscillator(ctx,e,"sine",note*2,at,at+length+0.035,character*0.16);
     } else if (mode==="acid") {
       const length=held===null ? Math.max(0.16,beat*0.42) : Math.max(0.10,held), f=ctx.createBiquadFilter();
       f.type="lowpass";f.Q.value=8+character*13;
@@ -241,32 +314,42 @@
         const voice=oscillator(ctx,e,j===1?"triangle":"sawtooth",
           note*(j===0?0.5:j===2?1.49831:1),
           at,at+length+0.035,j===1?0.75:0.19+character*0.13);
-        voice.o.detune.value=cents*(1+motion*2);
+        voice.o.detune.value=cents*(1+motion*6);
+        const drift=ctx.createOscillator(),depth=ctx.createGain();
+        drift.frequency.value=0.25+j*0.17+motion*2.5;
+        depth.gain.value=motion*(25+j*20);
+        drift.connect(depth);depth.connect(voice.o.detune);
+        drift.start(at);drift.stop(at+length+0.035);
       });
     } else if (mode==="pulse") {
       const enabled=[1,0,1,1,0,1,0,1][index%8];
       if (!enabled && !midiNote) return;
       const length=held===null ? 0.035+0.09*motion : Math.max(0.025,Math.min(held,0.30));
       const e=envelope(ctx,out,at,0.002,length,0.34+character*0.14);
-      oscillator(ctx,e,"square",note*(index%4===0?0.5:1),at,at+length+0.025,1);
+      const hz=note*(index%4===0?0.5:1);
+      oscillator(ctx,e,"sine",hz,at,at+length+0.025,1-character*0.75);
+      oscillator(ctx,e,"square",hz,at,at+length+0.025,character*0.75);
     } else if (mode==="glitch") {
       const length=held===null ? 0.02+0.11*character : Math.max(0.02,Math.min(held,0.22));
       const e=envelope(ctx,out,at,0.001,length,0.29);
       if (index%3===0) {
         const source=ctx.createBufferSource();
         source.buffer=noise(ctx);
-        source.playbackRate.value=0.5+motion*3.5;
+        source.playbackRate.value=0.25+motion*5.75;
         const hp=ctx.createBiquadFilter();
         hp.type="highpass";hp.frequency.value=700+character*7000;
         source.connect(hp);hp.connect(e);source.start(at);source.stop(at+length+0.015);
       } else {
-        oscillator(ctx,e,"square",note*(index%2?7:13),at,at+length+0.02,0.85);
+        const hz=note*(index%2?7:13);
+        const fragment=oscillator(ctx,e,"square",hz,at,at+length+0.02,0.85);
+        fragment.o.frequency.exponentialRampToValueAtTime(
+          Math.max(20,hz*(1+motion*2.5)),at+length);
       }
     } else if (mode==="bells") {
       const length=held===null ? 1.1+beat*1.7 : Math.max(0.12,held+0.35);
       const ratios=[1,2.01,2.86,4.17,5.43];
       ratios.forEach((ratio,j)=>{
-        const duration=length*(1-j*0.12);
+        const duration=length*(1-j*0.12)*(0.45+motion*1.3);
         const e=envelope(ctx,out,at,0.002,duration,0.27/(j+1)*(1+character*j*0.19));
         oscillator(ctx,e,"sine",note*ratio,at,at+duration+0.03,1);
       });
@@ -307,17 +390,20 @@
       n.buffer=noise(ctx);n.loop=true;n.connect(dest);n.start(at);sources.push(n);
       return n;
     }
-    function rate(p,k=1) {return k*(0.025+0.45*p.motion/100)*p.tempo/108;}
+    function rate(p,k=1) {return k*(0.12+1.6*p.motion/100)*(p.tempo/108)**2;}
     function tone(wave,ratio,level,dest=output) {
       const v=osc(wave,dest,110*ratio,level);
       bind(v.o.frequency,p=>p.pitch*ratio);
       return v;
     }
     if(mode==="ocean") {
+      const tide=ctx.createGain();
+      tide.gain.value=0.65;tide.connect(output);
+      lfo(tide.gain,p=>0.12*(p.tempo/60)**2.5,p=>0.32);
       [1,2,3,4,5,7].forEach((ratio,i)=>{
-        const v=tone("sine",ratio,0.08/(1+i*0.4));
+        const v=tone("sine",ratio,0.08/(1+i*0.4),tide);
         bind(v.g.gain,p=>(0.12/(1+i*0.55))*(i===0?1:0.15+0.85*p.character/100));
-        lfo(v.g.gain,p=>rate(p,0.35+i*0.19),p=>0.012*p.motion/100/(1+i*0.2));
+        lfo(v.g.gain,p=>rate(p,0.35+i*0.19),p=>0.045*p.motion/100/(1+i*0.2));
       });
     } else if(mode==="wind") {
       const f=filter("bandpass",output,0.8),g=ctx.createGain();
@@ -331,10 +417,13 @@
       const mod=osc("sine",carrier.o.frequency,220,0);
       bind(mod.o.frequency,p=>p.pitch*(1.41+1.6*p.character/100));
       bind(mod.g.gain,p=>p.pitch*(0.12+2.8*p.character/100));
-      lfo(mod.g.gain,p=>rate(p,0.7),p=>p.pitch*0.1*p.motion/100);
+      lfo(mod.g.gain,p=>rate(p,0.7),p=>p.pitch*0.65*p.motion/100);
       lfo(carrier.o.detune,p=>rate(p,0.33),p=>45*p.motion/100);
     } else if(mode==="circuit") {
-      const a=tone("triangle",1,0.13),b=tone("sine",1.51,0.11);
+      const gate=ctx.createGain();
+      gate.gain.value=0.7;gate.connect(output);
+      lfo(gate.gain,p=>0.2*(p.tempo/60)**2.5,p=>0.38);
+      const a=tone("triangle",1,0.13,gate),b=tone("sine",1.51,0.11,gate);
       const ab=ctx.createGain(),ba=ctx.createGain();
       // Delay nodes break the audio-rate feedback cycles.
       const d1=ctx.createDelay(0.1),d2=ctx.createDelay(0.1);
@@ -368,7 +457,7 @@
         const a=tone("sine",ratio,0.09/(i+1));
         const b=tone("sine",ratio,0.09/(i+1));
         bind(b.o.detune,p=>3+28*p.character/100);
-        lfo(b.o.detune,p=>rate(p,0.45+i*0.2),p=>2*p.motion/100);
+        lfo(b.o.detune,p=>rate(p,0.45+i*0.2),p=>45*p.motion/100);
       });
     } else if(mode==="resonance") {
       const input=ctx.createGain();input.gain.value=0.75;noiseStream(input);
@@ -378,7 +467,8 @@
         input.connect(f);
         bind(f.frequency,p=>p.pitch*ratio);
         bind(f.Q,p=>5+25*p.character/100);
-        lfo(f.detune,p=>rate(p,0.27+i*0.13),p=>75*p.motion/100);
+        bind(g.gain,p=>0.22*Math.sqrt((5+25*p.character/100)/17.5));
+        lfo(f.detune,p=>rate(p,0.27+i*0.13),p=>280*p.motion/100);
         lfo(g.gain,p=>rate(p,0.39+i*0.17),p=>0.12*p.motion/100);
       });
     }
@@ -388,7 +478,7 @@
   }
   function createSession(ctx,mode,params) {
     if (!MODES.some(x=>x.id===mode)) throw new Error("Unknown mode");
-    const mix=makeMix(ctx,params);
+    const mix=makeMix(ctx,params,mode);
     const session={ctx,mode,mix,params:controls(params),index:0,next:ctx.currentTime+0.06};
     if(isContinuous(mode)) session.continuous=createContinuous(session);
     return session;
@@ -469,7 +559,7 @@
       for(const source of session.continuous?.sources||[]) {
         try { source.disconnect(); } catch(_) {}
       }
-      for(const key of ["input","filter","delay","feedback","wet","master"]) {
+      for(const key of ["input","filter","room","roomTone","dry","wet","master"]) {
         try { session.mix[key].disconnect(); } catch(_) {}
       }
     },100);
