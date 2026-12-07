@@ -29,6 +29,63 @@
   const voices=new Set();
   const inputs=new Map();
   let waveformData=null;
+  let measurement=null;
+  const silenceThreshold=0.001;
+  const historyLimit=12000;
+
+  function beginMeasurement(voice){
+    measurement={
+      voice,origin:voice.started,releaseAt:null,
+      firstAudible:null,lastAudible:null,history:[],
+      finished:false,interrupted:false,lastSample:-Infinity
+    };
+    $("measuredDuration").textContent="Measuring…";
+  }
+
+  function finishMeasurement(interrupted=false){
+    if(!measurement||measurement.finished)return;
+    measurement.finished=true;
+    measurement.interrupted=interrupted;
+    const m=measurement;
+    $("measuredDuration").textContent=m.firstAudible===null
+      ?"No audible output"
+      :Math.max(0,m.lastAudible-m.firstAudible).toFixed(2)+" s"
+        +(interrupted?" (interrupted)":"");
+    drawEnvelope();
+  }
+
+  function sampleOutput(){
+    if(!measurement||measurement.finished||!ctx)return;
+    const m=measurement,now=ctx.currentTime;
+    const stereoMeter=m.voice.stereoMeter;
+    if(ctx.state!=="running"||now<m.origin||now-m.lastSample<0.015)return;
+    m.lastSample=now;
+    let energy=0;
+    for(const channel of stereoMeter){
+      channel.analyser.getFloatTimeDomainData(channel.data);
+      for(const value of channel.data)energy+=value*value;
+    }
+    const rms=Math.sqrt(energy/(2*stereoMeter[0].data.length));
+    const time=Math.max(m.origin,now-stereoMeter[0].data.length/(2*ctx.sampleRate));
+    if(rms>=silenceThreshold){
+      if(m.firstAudible===null)m.firstAudible=time;
+      m.lastAudible=time;
+    }
+    m.history.push({
+      time:time-m.origin,rms,
+      gain:m.voice.session.mix.envelope.valueAt(time)
+    });
+    if(m.history.length>historyLimit){
+      m.history=m.history.filter((_,i)=>i%2===0);
+    }
+    if(m.firstAudible!==null){
+      $("measuredDuration").textContent=
+        Math.max(0,m.lastAudible-m.firstAudible).toFixed(2)+" s · measuring";
+    }
+    if(m.voice.tailEnd!==null&&now>=m.voice.tailEnd){
+      finishMeasurement();
+    }
+  }
 
   for(const mode of engine.modes){
     const option=document.createElement("option");
@@ -65,6 +122,10 @@
       inputs.set(key,{input,output,unit,isEnvelope});
       input.addEventListener("input",()=>{
         const value=Number(input.value);
+        if(measurement?.finished){
+          measurement=null;
+          $("measuredDuration").textContent="Not measured";
+        }
         if(isEnvelope){
           shape[key]=value;
           if(active)active.session.mix.envelope.change(shape);
@@ -102,15 +163,15 @@
       bus.connect(analyser);
       analyser.connect(ctx.destination);
       waveformData=new Float32Array(analyser.fftSize);
+
     }
     if(ctx.state!=="running")await ctx.resume();
   }
 
   function destroy(voice){
     if(!voices.has(voice))return;
-    clearTimeout(voice.cleanup);
-    clearTimeout(voice.sourceStop);
     voices.delete(voice);
+    voice.splitter.disconnect();
     engine.dispose(voice.session);
   }
 
@@ -123,20 +184,14 @@
     const session=voice.session;
     const end=session.mix.envelope.noteOff();
     voice.releaseEnd=end;
+    if(measurement?.voice===voice)measurement.releaseAt=ctx.currentTime;
     voice.tailEnd=end+session.mix.roomDuration+0.15;
 
     // Continue the existing event sequence during the release phase.
     // Stop excitation at zero amplitude, retaining the convolution tail.
-    voice.sourceStop=setTimeout(()=>{
-      for(const node of session.continuous?.sources||[]){
-        try{node.stop();}catch(_){}
-      }
-    },Math.max(0,(end-ctx.currentTime)*1000));
-
-    voice.cleanup=setTimeout(()=>{
-      destroy(voice);
-      if(!active&&!voices.size)status("Ready to audition.");
-    },Math.max(0,(voice.tailEnd-ctx.currentTime)*1000));
+    for(const node of session.continuous?.sources||[]){
+      try{node.stop(end);}catch(_){}
+    }
 
     status("Release · reverberation continues naturally.");
   }
@@ -148,20 +203,31 @@
     try{
       await ensureAudio();
       if(ticket!==generation||(!held&&!latched))return;
-      // Bound the number of overlapping release tails.
-      while(voices.size>=6)destroy(voices.values().next().value);
+      // A measured audition must contain only one sound.
+      // Finish the previous measurement before starting another.
+      finishMeasurement(true);
+      for(const previous of [...voices])destroy(previous);
       const session=engine.createSession(
         ctx,$("instrument").value,source,{envelope:shape}
       );
       session.mix.master.disconnect();
       session.mix.master.connect(bus);
+      const splitter=ctx.createChannelSplitter(2);
+      session.mix.master.connect(splitter);
+      const stereoMeter=[0,1].map(index=>{
+        const meter=ctx.createAnalyser();
+        meter.fftSize=2048;
+        splitter.connect(meter,index);
+        return {analyser:meter,data:new Float32Array(meter.fftSize)};
+      });
       const voice={
-        session,started:ctx.currentTime+0.06,
+        session,splitter,stereoMeter,started:ctx.currentTime+0.06,
         releaseEnd:null,tailEnd:null
       };
       voices.add(voice);
       active=voice;
       session.mix.envelope.noteOn(voice.started);
+      beginMeasurement(voice);
       engine.scheduleUntil(session,ctx.currentTime+0.13);
       status("Playing · adjust the sound while listening.");
     }catch(error){
@@ -188,6 +254,7 @@
   }
 
   function stopAll(){
+    finishMeasurement(true);
     generation++;
     pending=false;
     held=false;
@@ -245,6 +312,9 @@
   $("instrument").addEventListener("change",()=>{
     const resume=latched;
     stopAll();
+    measurement=null;
+    $("measuredDuration").textContent="Not measured";
+    drawEnvelope();
     if(resume){latched=true;updateGate();}
   });
 
@@ -262,7 +332,16 @@
 
   setInterval(()=>{
     if(!ctx||ctx.state!=="running")return;
-    for(const voice of voices){
+    for(const voice of [...voices]){
+      if(voice.tailEnd!==null&&ctx.currentTime>=voice.tailEnd){
+        if(measurement?.voice===voice){
+          sampleOutput();
+          finishMeasurement();
+        }
+        destroy(voice);
+        if(!active&&!voices.size)status("Ready to audition.");
+        continue;
+      }
       const horizon=voice.releaseEnd===null
         ? ctx.currentTime+0.13
         : Math.min(ctx.currentTime+0.13,voice.releaseEnd);
@@ -290,17 +369,22 @@
   function drawEnvelope(){
     const {g,w,h}=canvasContext($("envelopeGraph"));
     const left=34,right=w-15,top=23,bottom=h-30;
-    const hold=1;
-    const duration=shape.attack+shape.decay+hold+shape.release;
-    const x=t=>left+(right-left)*t/duration;
-    const y=v=>bottom-(bottom-top)*v;
-    const points=[
-      [0,0],
-      [shape.attack,1],
-      [shape.attack+shape.decay,shape.sustain],
-      [shape.attack+shape.decay+hold,shape.sustain],
-      [duration,0]
-    ];
+    const transition=shape.attack+shape.decay+shape.release;
+    $("transitionDuration").textContent=transition.toFixed(3)+" s";
+    const m=measurement;
+    const elapsed=m&&ctx
+      ? Math.max(0,(m.finished?(m.history.at(-1)?.time||0):ctx.currentTime-m.origin))
+      :0;
+    const releaseAt=m?.releaseAt===null||!m
+      ?null:Math.max(0,m.releaseAt-m.origin);
+    const attackEnd=shape.attack;
+    const decayEnd=attackEnd+shape.decay;
+    const gateEnd=releaseAt===null?Math.max(decayEnd,elapsed):releaseAt;
+    const required=Math.max(transition,elapsed,gateEnd+shape.release);
+    const step=required<=5?1:required<=20?5:required<=60?10:30;
+    const domain=Math.max(5,Math.ceil(required/step)*step);
+    const x=t=>left+(right-left)*t/domain;
+    const y=v=>bottom-(bottom-top)*Math.max(0,Math.min(1,v));
 
     g.font="11px system-ui";
     g.lineWidth=1;
@@ -314,39 +398,60 @@
       g.fillText(Math.round(level*100)+"%",2,y(level)+4);
     }
 
-    g.beginPath();
-    points.forEach(([t,v],i)=>{
-      if(i===0)g.moveTo(x(t),y(v));
-      else g.lineTo(x(t),y(v));
-    });
-    g.lineTo(left,bottom);
-    g.closePath();
-    g.fillStyle="#dcebe1";
-    g.fill();
-
-    const colors=["#43866a","#b78338","#597fae","#a06b9e"];
-    for(let i=0;i<4;i++){
-      const a=points[i],b=points[i+1];
-      g.strokeStyle=colors[i];
-      g.lineWidth=3;
+    const tick=Math.max(step,Math.ceil(domain/step/5)*step);
+    for(let t=0;t<=domain;t+=tick){
+      g.strokeStyle="#d3dfd5";
       g.beginPath();
-      g.moveTo(x(a[0]),y(a[1]));
-      g.lineTo(x(b[0]),y(b[1]));
+      g.moveTo(x(t),top);
+      g.lineTo(x(t),bottom);
       g.stroke();
-      g.fillStyle=colors[i];
+      g.fillStyle="#627269";
+      g.textAlign=t===0?"left":"center";
+      g.fillText(t+" s",x(t),bottom+19);
+    }
+    g.textAlign="left";
+
+    function line(points,color,width=2,dashed=false){
+      if(!points.length)return;
+      g.strokeStyle=color;
+      g.lineWidth=width;
+      g.setLineDash(dashed?[5,4]:[]);
       g.beginPath();
-      g.arc(x(b[0]),y(b[1]),4,0,Math.PI*2);
-      g.fill();
+      points.forEach(([t,v],i)=>{
+        if(i===0)g.moveTo(x(t),y(v));
+        else g.lineTo(x(t),y(v));
+      });
+      g.stroke();
+      g.setLineDash([]);
     }
 
-    g.fillStyle="#627269";
-    g.fillText("0 s",left,bottom+19);
-    g.textAlign="right";
-    g.fillText(duration.toFixed(2)+" s",right,bottom+19);
-    g.textAlign="left";
+    // Before audition, show only known attack/decay timing.
+    // Sustain has no invented duration; release awaits note-off.
+    if(!m){
+      line([[0,0],[attackEnd,1]],"#43866a",3);
+      line([[attackEnd,1],[decayEnd,shape.sustain]],"#b78338",3);
+      line([[decayEnd,shape.sustain],[domain,shape.sustain]],"#597fae",2,true);
+      g.fillStyle="#627269";
+      g.fillText("Sustain until release",left+4,top-7);
+    }else{
+      const history=m.history;
+      line(history.map(p=>[p.time,p.gain]),"#597fae",2);
+      line(history.map(p=>[p.time,p.rms]),"#286b56",2);
+      if(releaseAt!==null){
+        g.strokeStyle="#a06b9e";
+        g.setLineDash([4,3]);
+        g.beginPath();
+        g.moveTo(x(releaseAt),top);
+        g.lineTo(x(releaseAt),bottom);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
   }
 
   function animate(){
+    sampleOutput();
+    if(measurement&&!measurement.finished)drawEnvelope();
     const {g,w,h}=canvasContext($("waveform"));
     g.strokeStyle="#d3dfd5";
     g.beginPath();
@@ -454,6 +559,8 @@
       stopAll();
       source=data.synthesis;
       shape=data.envelope;
+      measurement=null;
+      $("measuredDuration").textContent="Not measured";
       $("instrument").value=data.instrument;
       $("soundName").value=data.name;
       syncControls();
@@ -465,6 +572,8 @@
     stopAll();
     source={...sourceDefaults};
     shape={...envelopes.defaults};
+    measurement=null;
+    $("measuredDuration").textContent="Not measured";
     $("soundName").value="Untitled sound";
     syncControls();
     status("Controls reset.");

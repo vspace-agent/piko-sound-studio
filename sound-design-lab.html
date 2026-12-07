@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=60e0a6416848">
+<link rel="stylesheet" href="sound-design-lab.css?v=ff2f1e1795c2">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-synth.js?v=b250c8b8bd8b" defer></script>
-<script src="sound-design-lab.js?v=00054edf6e59" defer></script>
+<script src="sound-design-lab.js?v=882e0ab84275" defer></script>
 </head>
 <body>
 <nav class="piko-nav" aria-label="Studio navigation">
@@ -36,6 +36,11 @@
       <span id="phase" role="status">Ready</span>
     </div>
     <canvas id="envelopeGraph" aria-label="Designed attack, decay, sustain and release envelope"></canvas>
+    <div class="duration-readouts">
+      <div><span>ADSR transition time (A + D + R)</span><output id="transitionDuration">—</output></div>
+      <div><span>Measured audible duration</span><output id="measuredDuration">Not measured</output></div>
+    </div>
+    <p class="hint">Blue: envelope gain · Green: measured stereo RMS amplitude. Audible duration is estimated from the first to last sampled stereo RMS above −60 dBFS, including reverberation. Sustain ends when you release the audition.</p>
     <div id="envelopeControls" class="envelope-controls"></div>
     <p class="hint">ADSR shapes the entire sound session before reverberation. Hold the audition button to sustain; release it to fade.</p>
   </section>
