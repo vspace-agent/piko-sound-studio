@@ -40,7 +40,7 @@
       mode=id;
       seed=Array.from(id).reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0),123)>>>0;
       const profile=species[id]||species.organ;
-      particles=Array.from({length:profile.count},(_,i)=>({
+      particles=Array.from({length:profile.count*2},(_,i)=>({
         a:i*2.3999632297,
         r:.18+.82*random(),
         z:random(),
@@ -137,7 +137,7 @@
       const t=reduced.matches?0:Math.max(0,frame.age||0)*profile.speed*(.35+motion*1.3);
       const beat=.5+.5*Math.sin(t*TAU*p.tempo/60);
       const hueShift=48*Math.log2(p.pitch/110);
-      const trail=reduced.matches?1:1-Math.exp(-Math.max(dt,1/120)/(.025+space*.22));
+      const trail=reduced.matches?1:1-Math.exp(-Math.max(dt,1/120)/(.06+space*.48));
       g.setTransform(1,0,0,1,0,0);
       g.fillStyle=`rgba(5,9,20,${frame.running?Math.max(.06,trail):1})`;
       g.fillRect(0,0,width,height);
@@ -150,14 +150,29 @@
           const particle=particles[i];
           const [px,py]=position(particle,i,profile.form,t,motion,character,beat);
           const x=width*.5+px*scale*expansion;
-          const y=height*.5+py*scale*expansion;
+          const y=height*.43+py*scale*expansion*.82;
           const band=frame.bands?.[particle.band]||0;
           const intensity=clamp(light*(.48+.52*band)*(.8+.2*Math.sin(particle.phase+t*3)));
           const hue=((profile.hue+hueShift+(particle.z-.5)*(12+character*65))%360+360)%360;
-          const size=(particle.size+character*.8)*dpr*(.65+light*.7);
-          g.strokeStyle=`hsla(${hue},90%,72%,${intensity*.65})`;
-          g.fillStyle=`hsla(${hue},90%,75%,${intensity})`;
-          g.lineWidth=Math.max(.6,size*.7);
+          const size=(particle.size*.45+character*.35)*dpr*(.65+light*.7);
+          g.strokeStyle=`hsla(${hue},28%,82%,${intensity*.48})`;
+          g.fillStyle=`hsla(${hue},42%,88%,${intensity})`;
+          g.lineWidth=Math.max(.45*dpr,size*.38);
+          if(!reduced.matches){
+            const span=.08+space*.42+motion*.14;
+            g.beginPath();
+            g.moveTo(x,y);
+            for(let k=1;k<=7;k++){
+              const u=k/7;
+              const [qx,qy]=position(particle,i,profile.form,t-u*span,motion,character,beat);
+              const radial=1-u*(.12+particle.z*.38);
+              const twist=u*(particle.z-.5)*(.15+motion*.45);
+              const fx=(qx*Math.cos(twist)-qy*Math.sin(twist))*radial;
+              const fy=(qx*Math.sin(twist)+qy*Math.cos(twist))*radial;
+              g.lineTo(width*.5+fx*scale*expansion,height*.43+fy*scale*expansion*.82);
+            }
+            g.stroke();
+          }
           if(particle.x!==null&&!reduced.matches&&space>.05){
             g.beginPath();
             g.moveTo(particle.x,particle.y);

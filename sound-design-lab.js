@@ -371,7 +371,7 @@
 
   function drawEnvelope(){
     const {g,w,h}=canvasContext($("envelopeGraph"));
-    const left=34,right=w-15,top=23,bottom=h-30;
+    const left=27,right=w-12,top=10,bottom=h-19;
     const transition=shape.attack+shape.decay+shape.release;
     $("transitionDuration").textContent=transition.toFixed(3)+" s";
     const m=measurement;
@@ -389,10 +389,10 @@
     const x=t=>left+(right-left)*t/domain;
     const y=v=>bottom-(bottom-top)*Math.max(0,Math.min(1,v));
 
-    g.font="11px system-ui";
+    g.font="9px ui-monospace, monospace";
     g.lineWidth=1;
-    g.strokeStyle="#d3dfd5";
-    g.fillStyle="#627269";
+    g.strokeStyle="rgba(205,225,230,.16)";
+    g.fillStyle="#a5b7c1";
     for(const level of [0,0.5,1]){
       g.beginPath();
       g.moveTo(left,y(level));
@@ -403,14 +403,14 @@
 
     const tick=Math.max(step,Math.ceil(domain/step/5)*step);
     for(let t=0;t<=domain;t+=tick){
-      g.strokeStyle="#d3dfd5";
+      g.strokeStyle="rgba(205,225,230,.16)";
       g.beginPath();
       g.moveTo(x(t),top);
       g.lineTo(x(t),bottom);
       g.stroke();
-      g.fillStyle="#627269";
+      g.fillStyle="#a5b7c1";
       g.textAlign=t===0?"left":"center";
-      g.fillText(t+" s",x(t),bottom+19);
+      g.fillText(t+" s",x(t),bottom+13);
     }
     g.textAlign="left";
 
@@ -431,17 +431,17 @@
     // Before audition, show only known attack/decay timing.
     // Sustain has no invented duration; release awaits note-off.
     if(!m){
-      line([[0,0],[attackEnd,1]],"#43866a",3);
-      line([[attackEnd,1],[decayEnd,shape.sustain]],"#b78338",3);
-      line([[decayEnd,shape.sustain],[domain,shape.sustain]],"#597fae",2,true);
-      g.fillStyle="#627269";
-      g.fillText("Sustain until release",left+4,top-7);
+      line([[0,0],[attackEnd,1]],"#d7e8e8",3);
+      line([[attackEnd,1],[decayEnd,shape.sustain]],"#d7e8e8",3);
+      line([[decayEnd,shape.sustain],[domain,shape.sustain]],"#d7e8e8",2,true);
+      g.fillStyle="#a5b7c1";
+
     }else{
       const history=m.history;
-      line(history.map(p=>[p.time,p.gain]),"#597fae",2);
-      line(history.map(p=>[p.time,p.rms]),"#286b56",2);
+      line(history.map(p=>[p.time,p.gain]),"#d7e8e8",2);
+      line(history.map(p=>[p.time,p.rms]),"#85d5c6",2);
       if(releaseAt!==null){
-        g.strokeStyle="#a06b9e";
+        g.strokeStyle="#d2a8e8";
         g.setLineDash([4,3]);
         g.beginPath();
         g.moveTo(x(releaseAt),top);
@@ -454,9 +454,9 @@
 
   function animate(){
     sampleOutput();
-    if(measurement&&!measurement.finished)drawEnvelope();
+    drawEnvelope();
     const {g,w,h}=canvasContext($("waveform"));
-    g.strokeStyle="#d3dfd5";
+    g.strokeStyle="rgba(205,225,230,.16)";
     g.beginPath();
     g.moveTo(0,h/2);
     g.lineTo(w,h/2);
@@ -466,8 +466,8 @@
     if(analyser&&waveformData){
       analyser.getFloatTimeDomainData(waveformData);
       let energy=0;
-      g.strokeStyle="#286b56";
-      g.lineWidth=1.5;
+      g.strokeStyle="#85d5c6";
+      g.lineWidth=.85;
       g.beginPath();
       for(let i=0;i<waveformData.length;i++){
         const sample=waveformData[i];

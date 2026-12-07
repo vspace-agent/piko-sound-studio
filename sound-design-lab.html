@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=ee870cc442eb">
+<link rel="stylesheet" href="sound-design-lab.css?v=eae5cf6ffb63">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-synth.js?v=b250c8b8bd8b" defer></script>
-<script src="sound-firework.js?v=19824a4b71cc" defer></script>
-<script src="sound-design-lab.js?v=1ae854d056c4" defer></script>
+<script src="sound-firework.js?v=5087e8477f6c" defer></script>
+<script src="sound-design-lab.js?v=27c99bcee6d6" defer></script>
 </head>
 <body>
 <nav class="piko-nav" aria-label="Studio navigation">
@@ -18,68 +18,78 @@
   <a href="sound-design-lab.html" aria-current="page">Sound Design Lab</a>
   <a href="record-library.html">Record Library</a>
 </nav>
-<main>
-  <header>
-    <p class="eyebrow">PIKO SOUND STUDIO · EXPERIMENT 02</p>
-    <h1>Sound Design Lab</h1>
-    <p class="intro">Sculpt the life of a sound.</p>
-  </header>
-
-  <section class="panel source-panel" aria-label="Sound source">
-    <label for="instrument">Sound source</label>
-    <select id="instrument"></select>
-    <div id="sourceControls" class="source-controls"></div>
+<main class="studio">
+  <section class="visual-stage" aria-labelledby="fireworkHeading">
+    <div class="visual-surface">
+      <canvas id="fireworkCanvas" aria-label="Live audio-reactive firework particles"></canvas>
+      <div class="visual-heading">
+        <div>
+          <p class="eyebrow">PIKO · SOUND DESIGN LAB</p>
+          <h1 id="fireworkHeading">Sound Firework</h1>
+          <span id="fireworkSpecies">Golden Cathedral</span>
+        </div>
+        <div class="visual-state">
+          <span id="phase" role="status">Ready</span>
+          <output id="meter">−∞ dBFS</output>
+        </div>
+      </div>
+      <div class="visual-instruments">
+        <div class="visual-wave">
+          <span class="instrument-label">LIVE SIGNAL · PCM</span>
+          <canvas id="waveform" aria-label="Live output waveform"></canvas>
+        </div>
+        <div class="visual-envelope">
+          <span class="instrument-label">ENVELOPE · GAIN / RMS</span>
+          <canvas id="envelopeGraph" aria-label="ADSR gain and measured amplitude over time"></canvas>
+        </div>
+      </div>
+      <div class="visual-metrics">
+        <div><span>ADSR · A+D+R</span><output id="transitionDuration">—</output></div>
+        <div><span>AUDIBLE · −60 dBFS</span><output id="measuredDuration">Not measured</output></div>
+      </div>
+    </div>
+    <div class="stage-transport">
+      <div class="transport">
+        <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
+        <button id="latch" aria-pressed="false">Latch</button>
+        <button id="stop">Stop</button>
+      </div>
+      <p id="status" role="status">Ready to audition.</p>
+    </div>
   </section>
 
-  <section class="panel firework-panel" aria-labelledby="fireworkHeading">
-    <div class="section-heading">
-      <h2 id="fireworkHeading">Sound Firework</h2>
-      <span id="fireworkSpecies">Golden Cathedral</span>
-    </div>
-    <canvas id="fireworkCanvas" aria-label="Live audio-reactive firework particles"></canvas>
-    <p class="hint">Each sound source has its own particle geometry. Actual audio energy drives luminosity; spectral energy illuminates particle groups. The sound controls shape colour, texture, movement and trails.</p>
-  </section>
+  <div class="design-controls">
+    <details class="panel source-panel" id="sourcePanel">
+      <summary>Sound source <span>Instrument · 6 controls</span></summary>
+      <div class="fold-content">
+        <label for="instrument">Sound source</label>
+        <select id="instrument"></select>
+        <div id="sourceControls" class="source-controls"></div>
+      </div>
+    </details>
 
-  <section class="panel envelope-panel" aria-labelledby="envelopeHeading">
-    <div class="section-heading">
-      <h2 id="envelopeHeading">Amplitude envelope</h2>
-      <span id="phase" role="status">Ready</span>
-    </div>
-    <canvas id="envelopeGraph" aria-label="Designed attack, decay, sustain and release envelope"></canvas>
-    <div class="duration-readouts">
-      <div><span>ADSR transition time (A + D + R)</span><output id="transitionDuration">—</output></div>
-      <div><span>Measured audible duration</span><output id="measuredDuration">Not measured</output></div>
-    </div>
-    <p class="hint">Blue: envelope gain · Green: measured stereo RMS amplitude. Audible duration is estimated from the first to last sampled stereo RMS above −60 dBFS, including reverberation. Sustain ends when you release the audition.</p>
-    <div id="envelopeControls" class="envelope-controls"></div>
-    <p class="hint">ADSR shapes the entire sound session before reverberation. Hold the audition button to sustain; release it to fade.</p>
-  </section>
+    <details class="panel envelope-panel" id="envelopePanel">
+      <summary>Amplitude envelope <span>ADSR · 4 controls</span></summary>
+      <div class="fold-content">
+        <div id="envelopeControls" class="envelope-controls"></div>
+        <p class="hint">ADSR shapes the session before reverberation. Sustain lasts until release. The stage shows designed gain, measured RMS and estimated audible duration above −60 dBFS, including reverberation.</p>
+      </div>
+    </details>
 
-  <section class="panel audition-panel" aria-labelledby="auditionHeading">
-    <div class="section-heading">
-      <h2 id="auditionHeading">Live sound</h2>
-      <output id="meter">−∞ dBFS</output>
-    </div>
-    <canvas id="waveform" aria-label="Live output waveform"></canvas>
-    <div class="transport">
-      <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
-      <button id="latch" aria-pressed="false">Latch</button>
-      <button id="stop">Stop</button>
-    </div>
-    <p id="status" role="status">Ready to audition.</p>
-  </section>
-
-  <section class="panel preset-panel" aria-labelledby="presetHeading">
-    <h2 id="presetHeading">Sound preset</h2>
-    <label for="soundName">Name your sound</label>
-    <input id="soundName" maxlength="80" value="Untitled sound">
-    <div class="transport">
-      <button id="save">Export sound</button>
-      <button id="load">Import sound</button>
-      <button id="reset">Reset</button>
-    </div>
-    <input id="presetFile" type="file" accept=".json,application/json" hidden>
-  </section>
+    <details class="panel preset-panel" id="presetPanel">
+      <summary>Sound preset <span>Save · Load</span></summary>
+      <div class="fold-content">
+        <label for="soundName">Name your sound</label>
+        <input id="soundName" maxlength="80" value="Untitled sound">
+        <div class="transport">
+          <button id="save">Export sound</button>
+          <button id="load">Import sound</button>
+          <button id="reset">Reset</button>
+        </div>
+        <input id="presetFile" type="file" accept=".json,application/json" hidden>
+      </div>
+    </details>
+  </div>
 </main>
 </body>
 </html>

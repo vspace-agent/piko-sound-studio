@@ -92,3 +92,210 @@ button:focus-visible,input:focus-visible,select:focus-visible {outline:3px solid
   height:clamp(240px,45vw,440px);
   background:#050914;
 }
+
+/* Unified audiovisual stage */
+:root {
+  color-scheme:dark;
+  color:#dce5e8;
+  background:#080d14;
+  --ink:#dce5e8;
+  --accent:#9cd8c8;
+  --line:#283741;
+}
+.piko-nav {
+  background:#101820;
+  padding:8px 14px;
+  gap:4px 14px;
+}
+.piko-nav a {font-size:.72rem}
+main.studio {
+  display:block;
+  max-width:1100px;
+  padding:10px 12px 24px;
+}
+.visual-stage {
+  position:sticky;
+  top:0;
+  z-index:10;
+  background:#080d14;
+  padding-bottom:6px;
+}
+.visual-surface {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid #34434c;
+  border-radius:14px 14px 0 0;
+  background:#050914;
+}
+#fireworkCanvas {
+  width:100%;
+  height:clamp(240px,calc(100dvh - 265px),540px);
+  border-radius:0;
+}
+.visual-heading {
+  position:absolute;
+  inset:14px 16px auto;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  pointer-events:none;
+  text-shadow:0 1px 5px #050914;
+}
+.visual-heading .eyebrow {
+  margin:0 0 5px;
+  font-size:.58rem;
+  color:#a5b7c1;
+}
+.visual-heading h1 {
+  font-size:clamp(1.05rem,3vw,1.55rem);
+  letter-spacing:-.02em;
+  margin:0 0 4px;
+  font-weight:550;
+}
+#fireworkSpecies {
+  font-size:.72rem;
+  color:#b3c8d0;
+}
+.visual-state {
+  display:grid;
+  text-align:right;
+  gap:5px;
+  font: .72rem ui-monospace,monospace;
+  color:#c2d7d9;
+}
+.visual-instruments {
+  position:absolute;
+  bottom:49px;
+  left:14px;
+  right:14px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
+  pointer-events:none;
+}
+.instrument-label {
+  display:block;
+  font: .58rem ui-monospace,monospace;
+  letter-spacing:.06em;
+  color:#b6c8cf;
+}
+#waveform,#envelopeGraph {
+  background:transparent;
+  border-radius:0;
+  height:72px;
+}
+.visual-metrics {
+  position:absolute;
+  inset:auto 14px 12px;
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  pointer-events:none;
+}
+.visual-metrics div {
+  min-width:0;
+  display:grid;
+  gap:3px;
+  font-family:ui-monospace,monospace;
+}
+.visual-metrics div:last-child {text-align:right}
+.visual-metrics span {
+  color:#9eafb8;
+  font-size:.58rem;
+}
+.visual-metrics output {
+  color:#e1eeee;
+  font-size:.74rem;
+  overflow-wrap:anywhere;
+}
+.stage-transport {
+  border:1px solid #34434c;
+  border-top:0;
+  border-radius:0 0 14px 14px;
+  background:#111b24;
+  padding:8px 12px;
+}
+.stage-transport .transport {margin:0;gap:8px}
+.stage-transport #status {
+  color:#a5b7c1;
+  font-size:.68rem;
+  margin:6px 0 0;
+}
+button {
+  background:#1c2933;
+  color:#dce5e8;
+  border-color:#34434c;
+  padding:10px 15px;
+}
+button.primary {
+  background:#b0d9cd;
+  color:#0d2520;
+  border-color:#b0d9cd;
+}
+button[aria-pressed=true] {
+  background:#dce9b8;
+  color:#28432a;
+}
+.design-controls {
+  display:grid;
+  gap:7px;
+  margin-top:7px;
+}
+.design-controls .panel {
+  background:#111b24;
+  border-radius:10px;
+  padding:0;
+}
+.design-controls summary {
+  cursor:pointer;
+  padding:12px 14px;
+  font-size:.84rem;
+  font-weight:600;
+  min-height:44px;
+}
+.design-controls summary span {
+  float:right;
+  color:#9eafb8;
+  font-size:.68rem;
+  font-weight:400;
+}
+.fold-content {padding:4px 14px 14px}
+select,input:not([type=range]):not([type=file]) {
+  background:#17242d;
+  color:#dce5e8;
+  border-color:#34434c;
+}
+.envelope-controls {margin-top:0}
+.envelope-controls .control:nth-child(n) {
+  background:#1b2a34;
+}
+.hint {color:#a5b7c1}
+@media(max-width:480px) {
+  main.studio {padding:6px 8px 20px}
+  .visual-heading {inset:10px 10px auto}
+  .visual-instruments {left:10px;right:10px;gap:10px}
+  .visual-metrics {left:10px;right:10px}
+  #waveform,#envelopeGraph {height:60px}
+  .stage-transport {padding:7px 8px}
+  .stage-transport button {padding:10px 12px}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  .visual-stage {position:relative}
+  #fireworkCanvas {height:260px}
+}
+
+/* Keep the performance surface visible while editing expanded controls. */
+@media(min-height:501px) {
+  body:has(.design-controls details[open]) #fireworkCanvas {
+    height:clamp(210px,calc(100dvh - 420px),380px);
+  }
+}
+.visual-instruments {
+  background:linear-gradient(transparent,rgba(5,9,20,.78));
+}
+.visual-metrics {
+  border-top:1px solid rgba(205,225,230,.16);
+  padding-top:6px;
+}
