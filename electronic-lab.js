@@ -3,8 +3,139 @@
   const synth = window.ElectronicSoundEngine;
   if (!synth) throw new Error("Missing Electronic Sound Engine");
   const el = id => document.getElementById(id);
-  const controlIds = ["pitch","character","motion","space","tempo"];
-  const defaults = {pitch:110,character:55,motion:50,space:25,tempo:108};
+  const controlIds = ["pitch","character","motion","space","tempo","volume"];
+  const defaults = {pitch:110,character:55,motion:50,space:25,tempo:108,volume:100};
+  const channelSettings=new Map(synth.modes.map(mode=>[mode.id,{...defaults}]));
+  let lastPadTap=null;
+  let channelOperation=Promise.resolve();
+  const timeline=window.PikoPerformance;
+  if(!timeline)throw Error("Performance recorder unavailable");
+  let capturingPerformance=null,finishedPerformance=null,replay=null;
+  function clockOffset() {
+    return Math.max(0,Math.min(timeline.MAX_SECONDS,
+      (live?.ctx.currentTime??0)-(capturingPerformance?.at??0)));
+  }
+  function captureEvent(type,instrument,parameter,value) {
+    if(!capturingPerformance)return;
+    const record=capturingPerformance;
+    timeline.event(record.data,clockOffset(),type,instrument,parameter,value);
+    if(record.data.events.length>=timeline.MAX_EVENTS) finishPerformance();
+  }
+  function updatePerformanceUI() {
+    el("performanceRecord").textContent=capturingPerformance?"■ Finish Performance":"● Record Performance";
+    el("performanceRecord").setAttribute("aria-pressed",String(Boolean(capturingPerformance)));
+    el("performancePlay").disabled=!finishedPerformance||Boolean(replay)||Boolean(capturingPerformance);
+    el("performanceSave").disabled=!finishedPerformance||Boolean(capturingPerformance);
+    el("performancePublish").disabled=!finishedPerformance||Boolean(capturingPerformance);
+    el("performanceStop").disabled=!replay;
+    el("performanceRecord").disabled=Boolean(replay);
+  }
+  async function beginPerformance() {
+    if(capturingPerformance||replay)return;
+    await ensureAudio();
+    const melody=el("useMidi").checked&&midiData&&selectedPart()?
+      {useMidi:true,selectedPart:selectedPart().index,parts:midiData.parts}:null;
+    const data=timeline.create(el("performanceTitle").value.trim().slice(0,100)||
+      "Mushroom Orchestra",Object.fromEntries(channelSettings),
+      [...live.channels.keys()],melody);
+    capturingPerformance={at:live.ctx.currentTime,data};
+    el("performanceStatus").textContent="● Recording changes and instrument gestures";
+    updatePerformanceUI();
+  }
+  function finishPerformance() {
+    if(!capturingPerformance)return;
+    const current=capturingPerformance;
+    current.data.duration=clockOffset();
+    capturingPerformance=null;
+    finishedPerformance=timeline.validate(current.data);
+    el("performanceStatus").textContent="Performance ready · "+
+      finishedPerformance.events.length+" events · "+
+      finishedPerformance.duration.toFixed(1)+" seconds";
+    updatePerformanceUI();
+  }
+  function restorePerformanceMelody(data) {
+    if(!data.melody)return;
+    midiData={parts:data.melody.parts};
+    midiImportedFile="Performance timeline";
+    el("useMidi").checked=true;
+    const chooser=el("midiPart");
+    chooser.replaceChildren();
+    for(const part of midiData.parts)
+      chooser.add(new Option(part.name,String(part.index)));
+    chooser.value=String(data.melody.selectedPart);
+    el("midiStatus").textContent="Embedded performance MIDI restored.";
+  }
+  async function stopReplay() {
+    const current=replay;
+    if(!current)return;
+    replay=null;
+    clearInterval(current.timer);
+    await stopLive();
+    el("performanceStatus").textContent="Performance replay stopped";
+    updatePerformanceUI();
+  }
+  async function playPerformance() {
+    if(!finishedPerformance||capturingPerformance||replay)return;
+    const data=timeline.validate(finishedPerformance);
+    await stopLive();
+    for(const [mode,settings] of Object.entries(data.channels))
+      channelSettings.set(mode,{...settings});
+    restoreSelectedControls();
+    updateLabels();
+    if(data.melody)restorePerformanceMelody(data);
+    else {
+      midiData=null;
+      midiImportedFile="";
+      el("useMidi").checked=false;
+      el("midiPart").replaceChildren(new Option("Import a MIDI file first",""));
+      el("midiStatus").textContent="Original synthesis pattern restored.";
+    }
+    updateModeControls();
+    await ensureAudio();
+    const state=live;
+    const current={at:state.ctx.currentTime,index:0,timer:null};
+    replay=current;
+    updatePerformanceUI();
+    try {
+      for(const mode of data.initialPlaying)await startChannel(mode);
+    }catch(error){await stopReplay();throw error;}
+    current.at=state.ctx.currentTime;
+    current.timer=setInterval(()=>{
+      if(replay!==current||live!==state)return;
+      const elapsed=state.ctx.currentTime-current.at;
+      try{
+        while(current.index<data.events.length&&data.events[current.index].time<=elapsed+0.008){
+          const event=data.events[current.index++];
+          if(event.type==="start") {
+            if(!state.channels.has(event.instrument)){
+              const session=connectSession(state.ctx,state.bus,event.instrument);
+              scheduleSession(session,state.ctx.currentTime+0.12);
+              state.channels.set(event.instrument,session);
+              updateMixHeadroom(state);
+              syncTransport();
+            }
+          }else if(event.type==="stop") {
+            stopChannel(event.instrument);
+          }else{
+            const params=channelSettings.get(event.instrument);
+            params[event.parameter]=event.value;
+            if(state.channels.has(event.instrument))
+              synth.change(state.channels.get(event.instrument),{...params});
+            if(event.instrument===selected){
+              el(event.parameter).value=event.value;
+              updateLabels();
+            }
+          }
+        }
+        if(elapsed>=data.duration+0.03&&current.index===data.events.length){
+          stopReplay().catch(showLiveError);
+          el("performanceStatus").textContent="Performance replay complete";
+        }
+      }catch(error){stopReplay().catch(()=>{});showLiveError(error);}
+    },12);
+    el("performanceStatus").textContent="▶ Replaying performance timeline";
+  }
+
   let selected = synth.modes[0].id;
   let live = null;
   let timer = null;
@@ -46,7 +177,7 @@
     const snapshot={
       kind:PRESET_KIND,version:1,
       instrument:selected,
-      controls:values(),
+      controls:Object.fromEntries(["pitch","character","motion","space","tempo"].map(id=>[id,values()[id]])),
       melody:{
         useMidi:Boolean(midiData&&el("useMidi").checked),
         filename:midiImportedFile||null,
@@ -64,7 +195,7 @@
        snapshot.version!==1||!synth.modes.some(x=>x.id===snapshot.instrument))
       throw new Error("Not a compatible Electronic Sound Lab experiment JSON");
     if(!snapshot.controls||typeof snapshot.controls!=="object"||
-       !controlIds.every(id=>Number.isFinite(snapshot.controls[id])&&
+       !["pitch","character","motion","space","tempo"].every(id=>Number.isFinite(snapshot.controls[id])&&
          snapshot.controls[id]>=Number(el(id).min)&&
          snapshot.controls[id]<=Number(el(id).max)))
       throw new Error("Invalid saved instrument controls");
@@ -111,7 +242,7 @@
       const snapshot=validateExperiment(JSON.parse(await file.text()));
       ++midiImportTicket; // Invalidate any outstanding MIDI file upload.
       await stopLive();
-      for(const id of controlIds) el(id).value=snapshot.controls[id];
+      channelSettings.set(snapshot.instrument,{...defaults,...snapshot.controls});
       selected=snapshot.instrument;
       const melody=snapshot.melody;
       midiData=melody.data;
@@ -134,7 +265,7 @@
         : "Restored original synthesis pattern.";
       updateLabels();
       showMode();
-      el("presetStatus").textContent="Experiment restored · press Start live sound to listen.";
+      el("presetStatus").textContent="Experiment restored · double tap a pad to listen.";
     } catch(error) {
       el("presetStatus").textContent="Cannot load settings: "+error.message;
     }
@@ -147,7 +278,7 @@
     preparingRecording=true;
     syncTransport();
     try {
-    if(!live) await startLive();
+    if(!live?.channels.size) await startLive();
     if(!live) throw new Error("Live sound could not start");
     if(!live.ctx.audioWorklet) throw new Error("AudioWorklet unavailable in this browser");
     const {ctx,bus}=live;
@@ -159,7 +290,7 @@
     const chunks=[];
     const capture={ctx,bus,node,chunks,frames:0,startedAt:ctx.currentTime,maxFrames:ctx.sampleRate*120,
       stopped:false,timeout:null,finish:null};
-    performanceModes=new Set([selected]);
+    performanceModes=new Set(live.channels.keys());
     recording=capture;
     const completion=new Promise(resolve=>capture.finish=resolve);
     capture.completion=completion;
@@ -263,7 +394,9 @@
     return total;
   }
   function restartLiveForMelody() {
-    try { if(live) switchSession(); } catch(error) { showLiveError(error); }
+    try {
+      if(live?.channels.has(selected)) switchSession(selected);
+    } catch(error) { showLiveError(error); }
   }
   async function importMidi(file) {
     const ticket=++midiImportTicket;
@@ -307,7 +440,16 @@
   }
 
   function values() {
-    return Object.fromEntries(controlIds.map(id=>[id, Number(el(id).value)]));
+    return {...channelSettings.get(selected)};
+  }
+  function saveSelectedControls() {
+    const settings=channelSettings.get(selected);
+    for(const id of controlIds) settings[id]=Number(el(id).value);
+    return {...settings};
+  }
+  function restoreSelectedControls() {
+    const settings=channelSettings.get(selected);
+    for(const id of controlIds) el(id).value=settings[id];
   }
   function updateLabels() {
     for (const id of controlIds) {
@@ -343,80 +485,134 @@
       ? "Continuous synthesis · free-running sound. "
       : mode.family==="acoustic"?"Acoustic instrument emulation · synthesized musical notes. ":"Event-based synthesis · triggered notes. ")+mode.description;
 
+    restoreSelectedControls();
     updateLabels();
-    if(live && live.session.mode!==selected) switchSession();
   }
   function syncTransport() {
-    const play=el("liveStart"),rec=el("recordStart");
+    const stop=el("liveStart"),rec=el("recordStart");
+    const count=live?.channels.size||0;
     const capturing=Boolean(recording&&!recording.stopped);
-    play.textContent=live?"■ Stop":"▶ Play";
-    play.setAttribute("aria-pressed",String(Boolean(live)));
-    rec.textContent=capturing?"■ Stop recording":"● Record";
+    stop.textContent="■ Stop All";
+    stop.setAttribute("aria-label","Stop all playing instruments");
+    stop.disabled=transportBusy||preparingRecording||!count;
+    rec.textContent=capturing?"■ Stop WAV":"● WAV";
     rec.setAttribute("aria-pressed",String(capturing));
-    play.disabled=transportBusy||preparingRecording;
     rec.disabled=transportBusy||preparingRecording||Boolean(recordStopPromise)||Boolean(recording?.stopped);
-    el("liveLight").classList.toggle("on",Boolean(live));
+    el("liveLight").classList.toggle("on",count>0);
+    el("liveStatus").textContent=count?count+" sound"+(count===1?"":"s")+" playing":"Stopped";
+    for(const pad of document.querySelectorAll(".instrument")){
+      const playing=Boolean(live?.channels.has(pad.dataset.mode));
+      pad.dataset.playing=String(playing);
+      pad.setAttribute("aria-label",synth.modes.find(x=>x.id===pad.dataset.mode).title+
+        (playing?", playing; double tap to stop":", stopped; double tap to play"));
+    }
   }
   function showLiveError(error) {
     el("liveStatus").textContent="Audio error: "+error.message;
     syncTransport();
   }
-  function connectSession(ctx,bus) {
-    const session=makeSession(ctx,selected,values());
+  function updateMixHeadroom(state=live) {
+    if(!state)return;
+    const count=Math.max(1,state.channels.size);
+    state.bus.gain.setTargetAtTime(0.7/Math.sqrt(count),state.ctx.currentTime,0.025);
+  }
+  function connectSession(ctx,bus,mode) {
+    const params={...channelSettings.get(mode)};
+    const notes=mode===selected&&el("useMidi").checked&&!synth.isContinuous(mode)
+      ?chosenMidiNotes():null;
+    const session=notes?synth.createMidiSession(ctx,mode,params,notes,true):
+      synth.createSession(ctx,mode,params);
     session.mix.master.disconnect(ctx.destination);
     session.mix.master.connect(bus);
     return session;
   }
-  function switchSession() {
-    if(!live) return;
-    const old=live.session;
-    const next=connectSession(live.ctx,live.bus);
+  function switchSession(mode) {
+    if(!live?.channels.has(mode)) return;
+    const old=live.channels.get(mode);
+    const next=connectSession(live.ctx,live.bus,mode);
     try { scheduleSession(next,live.ctx.currentTime+0.12); }
-    catch(error) { synth.dispose(next); throw error; }
-    live.session=next;
+    catch(error) { synth.dispose(next);throw error; }
+    live.channels.set(mode,next);
     synth.dispose(old);
-    if(recording) performanceModes.add(selected);
   }
-  async function stopLive() {
-    try {
-      if(recording||recordStopPromise) await stopRecording();
-    } finally {
-      if(timer!==null){clearInterval(timer);timer=null;}
-      const old=live;live=null;
-      if(old) {
-        synth.dispose(old.session);
-        await new Promise(resolve=>setTimeout(resolve,70));
-        await old.ctx.close();
-      }
-      el("liveStatus").textContent="Stopped";
-      syncTransport();
+  async function ensureAudio() {
+    if(live) {
+      if(live.ctx.state==="suspended") await live.ctx.resume();
+      return live;
     }
-  }
-  async function startLive() {
-    if(live) return;
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context) throw new Error("Web Audio unavailable in this browser");
     const ctx=new Context({sampleRate:44100});
     try {
       await ctx.resume();
       const bus=ctx.createGain();
+      bus.gain.value=0.7;
       bus.connect(ctx.destination);
-      const session=connectSession(ctx,bus);
-      live={ctx,bus,session};
-      scheduleSession(session,ctx.currentTime+0.12);
+      live={ctx,bus,channels:new Map()};
       timer=setInterval(()=>{
         if(!live||live.ctx!==ctx||ctx.state==="closed") return;
-        try { scheduleSession(live.session,ctx.currentTime+0.13); }
-        catch(error){stopLive().catch(()=>{});showLiveError(error);}
+        try {
+          for(const session of live.channels.values())
+            scheduleSession(session,ctx.currentTime+0.13);
+        } catch(error) {stopLive().catch(()=>{});showLiveError(error);}
       },35);
-      el("liveStatus").textContent="LIVE";
-      syncTransport();
+      return live;
     } catch(error) {
-      live=null;
-      if(timer!==null){clearInterval(timer);timer=null;}
       await ctx.close().catch(()=>{});
       throw error;
     }
+  }
+  async function startChannel(mode) {
+    if(live?.channels.has(mode)) return;
+    const state=await ensureAudio();
+    const session=connectSession(state.ctx,state.bus,mode);
+    try { scheduleSession(session,state.ctx.currentTime+0.12); }
+    catch(error) { synth.dispose(session);throw error; }
+    state.channels.set(mode,session);
+    updateMixHeadroom(state);
+    if(recording) performanceModes.add(mode);
+    captureEvent("start",mode);
+    syncTransport();
+  }
+  function stopChannel(mode) {
+    const session=live?.channels.get(mode);
+    if(!session) return;
+    live.channels.delete(mode);
+    updateMixHeadroom();
+    captureEvent("stop",mode);
+    synth.dispose(session);
+    syncTransport();
+  }
+  function queueChannelToggle(mode) {
+    channelOperation=channelOperation.catch(()=>{}).then(async()=>{
+      if(transportBusy||preparingRecording||replay) return;
+      if(live?.channels.has(mode)) stopChannel(mode);
+      else await startChannel(mode);
+    }).catch(showLiveError);
+  }
+  async function stopLive() {
+    if(replay) {
+      clearInterval(replay.timer);
+      replay=null;
+      updatePerformanceUI();
+    }
+    if(capturingPerformance)finishPerformance();
+    try {
+      if(recording||recordStopPromise) await stopRecording();
+    } finally {
+      if(timer!==null){clearInterval(timer);timer=null;}
+      const old=live;live=null;
+      if(old) {
+        for(const session of old.channels.values()) synth.dispose(session);
+        old.channels.clear();
+        await new Promise(resolve=>setTimeout(resolve,70));
+        await old.ctx.close();
+      }
+      syncTransport();
+    }
+  }
+  async function startLive() {
+    await startChannel(selected);
   }
   const padHues=[158,65,224,276,24,342,192,178,43,245,110,306,211,12,48,199,31,86];
   function selectPad(mode) {
@@ -438,7 +634,7 @@
     marker.className="pad-marker";
     marker.setAttribute("aria-hidden","true");
     button.append(title,marker);
-    let pointer=null;
+    let pointer=null,initialY=0,moved=false;
     function moveValue(event) {
       const rect=button.getBoundingClientRect();
       const fraction=Math.max(0,Math.min(1,(rect.bottom-event.clientY)/rect.height));
@@ -450,17 +646,32 @@
       if(!event.isPrimary||event.button!==0||pointer!==null) return;
       event.preventDefault();
       pointer=event.pointerId;
+      initialY=event.clientY;
+      moved=false;
       button.setPointerCapture(pointer);
       button.focus({preventScroll:true});
-      try { selectPad(mode);moveValue(event); } catch(error) { showLiveError(error); }
+      selectPad(mode);
     });
     button.addEventListener("pointermove",event=>{
-      if(event.pointerId===pointer) moveValue(event);
+      if(event.pointerId!==pointer) return;
+      if(Math.abs(event.clientY-initialY)>7) moved=true;
+      if(moved) moveValue(event);
     });
     for(const type of ["pointerup","pointercancel","lostpointercapture"]) {
       button.addEventListener(type,event=>{
         if(event.pointerId!==pointer) return;
-        if(type==="pointerup") moveValue(event);
+        if(type==="pointerup"){
+          if(moved) {
+            moveValue(event);
+            lastPadTap=null;
+          } else {
+            const now=performance.now();
+            if(lastPadTap?.mode===mode.id&&now-lastPadTap.at<390){
+              lastPadTap=null;
+              queueChannelToggle(mode.id);
+            } else lastPadTap={mode:mode.id,at:now};
+          }
+        }
         pointer=null;
       });
     }
@@ -468,6 +679,12 @@
       if(event.detail===0) selectPad(mode);
     });
     button.addEventListener("keydown",event=>{
+      if(event.key==="Enter"||event.key===" "){
+        event.preventDefault();
+        selectPad(mode);
+        queueChannelToggle(mode.id);
+        return;
+      }
       if(!["ArrowUp","ArrowDown","Home","End"].includes(event.key)) return;
       event.preventDefault();
       selectPad(mode);
@@ -488,14 +705,23 @@
   }
   for (const id of controlIds) {
     el(id).addEventListener("input",()=>{
+      const before=channelSettings.get(selected)[id];
+      saveSelectedControls();
+      if(before!==channelSettings.get(selected)[id])
+        captureEvent("change",selected,id,channelSettings.get(selected)[id]);
       updateLabels();
-      if (live) synth.change(live.session,values());
+      if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
     });
   }
   el("resetControls").addEventListener("click",()=>{
     for (const [id,value] of Object.entries(defaults)) el(id).value=value;
+    const previous={...channelSettings.get(selected)};
+    saveSelectedControls();
+    for(const id of controlIds)
+      if(previous[id]!==channelSettings.get(selected)[id])
+        captureEvent("change",selected,id,channelSettings.get(selected)[id]);
     updateLabels();
-    if (live) synth.change(live.session,values());
+    if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
   });
   async function toggleTransport(action,onError) {
     if(transportBusy||preparingRecording) return;
@@ -506,7 +732,96 @@
     finally { transportBusy=false;syncTransport(); }
   }
   el("liveStart").addEventListener("click",()=>{
-    toggleTransport(()=>live?stopLive():startLive(),showLiveError);
+    if(replay)stopReplay().catch(showLiveError);
+    else toggleTransport(()=>stopLive(),showLiveError);
+  });
+  el("performancePublish").addEventListener("click",async()=>{
+    if(!finishedPerformance||capturingPerformance||replay)return;
+    const project=el("performanceProject").value.trim();
+    if(!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/.test(project)){
+      el("performanceStatus").textContent="Enter a project name (1–80 letters, numbers, spaces, underscores or hyphens).";
+      return;
+    }
+    const token=localStorage.getItem("piko-device-token");
+    if(!token){
+      el("performanceStatus").textContent="Pair this device on the main Piko Sound Studio page before publishing.";
+      return;
+    }
+    if(!window.confirm("Publish this performance JSON and its title to Piko's PUBLIC GitHub library under project “"+
+      project+"”? Anyone can download and replay its instrument changes."))return;
+    const payload=JSON.stringify(timeline.validate(finishedPerformance));
+    const blob=new Blob([payload],{type:"application/json"});
+    if(blob.size>timeline.MAX_BYTES){
+      el("performanceStatus").textContent="Composition exceeds the 1.5 MB publish limit.";
+      return;
+    }
+    const button=el("performancePublish");
+    button.disabled=true;
+    el("performanceStatus").textContent="Saving authenticated performance to public library…";
+    try{
+      const params=new URLSearchParams({project,filename:finishedPerformance.title+".json"});
+      const response=await fetch("https://audioeditcloud.vercel.app/api/performance/save?"+params,{
+        method:"POST",headers:{Authorization:"Bearer "+token,
+          "Content-Type":"application/json"},body:blob});
+      const result=await response.json();
+      if(!response.ok)throw Error(response.status===401?
+        "Device pairing expired. Pair again on the main Piko page.":
+        result.error||"Composition save failed");
+      el("performanceStatus").replaceChildren(document.createTextNode("Published: "));
+      const link=document.createElement("a");
+      link.href=result.url;
+      link.textContent=result.filename;
+      link.target="_blank";
+      link.rel="noopener noreferrer";
+      el("performanceStatus").append(link);
+    }catch(error){
+      el("performanceStatus").textContent="Publish failed: "+error.message;
+    }finally{updatePerformanceUI();}
+  });
+  async function loadPublicPerformance() {
+    const encoded=new URLSearchParams(location.search).get("performance");
+    if(!encoded)return;
+    try{
+      if(!/^projects\/[A-Za-z0-9][A-Za-z0-9 _-]{0,79}\/performances\/[A-Za-z0-9 _-]{1,110}\.json$/.test(encoded))
+        throw Error("Invalid composition library path");
+      const source="https://raw.githubusercontent.com/asopozala-prog/Piko_Sound_Studio/main/"+
+        encoded.split("/").map(encodeURIComponent).join("/");
+      const response=await fetch(source,{cache:"no-store"});
+      if(!response.ok)throw Error("Composition not available in public library");
+      const text=await response.text();
+      if(text.length>timeline.MAX_BYTES)throw Error("Composition exceeds size limit");
+      finishedPerformance=timeline.validate(JSON.parse(text));
+      el("performanceTitle").value=finishedPerformance.title;
+      el("performanceStatus").textContent="Public composition loaded · press Replay";
+      updatePerformanceUI();
+    }catch(error){el("performanceStatus").textContent="Composition load failed: "+error.message;}
+  }
+  el("performanceRecord").addEventListener("click",()=>{
+    if(capturingPerformance)finishPerformance();
+    else beginPerformance().catch(showLiveError);
+  });
+  el("performancePlay").addEventListener("click",()=>{
+    playPerformance().catch(showLiveError);
+  });
+  el("performanceStop").addEventListener("click",()=>stopReplay().catch(showLiveError));
+  el("performanceSave").addEventListener("click",()=>{
+    if(!finishedPerformance)return;
+    const data=timeline.validate(finishedPerformance);
+    exportFile(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}),
+      "mushroom-orchestra-"+Date.now()+".json");
+    el("performanceStatus").textContent="Timeline JSON downloaded";
+  });
+  el("performanceLoad").addEventListener("change",async()=>{
+    const file=el("performanceLoad").files[0];
+    el("performanceLoad").value="";
+    if(!file)return;
+    try {
+      if(file.size<2||file.size>timeline.MAX_BYTES)throw Error("JSON file exceeds limit");
+      finishedPerformance=timeline.validate(JSON.parse(await file.text()));
+      el("performanceTitle").value=finishedPerformance.title;
+      el("performanceStatus").textContent="Loaded "+finishedPerformance.events.length+" performance events";
+      updatePerformanceUI();
+    }catch(error){el("performanceStatus").textContent="Import rejected: "+error.message;}
   });
   el("saveExperiment").addEventListener("click",saveExperiment);
   el("loadExperiment").addEventListener("change",()=>{
@@ -535,10 +850,15 @@
       `MIDI ${el("useMidi").checked ? "enabled" : "disabled"} · ${midiImportedFile}`;
   });
   window.addEventListener("pagehide",()=>{
+    if(replay)clearInterval(replay.timer);
     if (timer!==null) clearInterval(timer);
-    if (live) {synth.mute(live.session);live.ctx.close().catch(()=>{});live=null;}
+    if (live) {for(const session of live.channels.values()) synth.mute(session);live.ctx.close().catch(()=>{});live=null;}
     if (wavURL) URL.revokeObjectURL(wavURL);
   });
+  restoreSelectedControls();
   updateLabels();
   showMode();
+  syncTransport();
+  updatePerformanceUI();
+  loadPublicPerformance().catch(showLiveError);
 })();

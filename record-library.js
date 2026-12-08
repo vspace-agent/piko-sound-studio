@@ -15,6 +15,40 @@ function libraryElement(tag, text, className) {
   return el;
 }
 
+const performancePaths=/^projects\/[A-Za-z0-9][A-Za-z0-9 _-]{0,79}\/performances\/[A-Za-z0-9 _-]{1,110}\.json$/;
+let libraryCompositions=[];
+function renderComposition(composition) {
+  const row=libraryElement("article",undefined,"library-record library-composition");
+  const heading=libraryElement("div",undefined,"library-record-heading");
+  const title=libraryElement("div");
+  title.append(libraryElement("p","Performance timeline · JSON","eyebrow"),
+    libraryElement("h4",composition.name));
+  const actions=libraryElement("div",undefined,"transport");
+  const play=libraryElement("a","▶ Open in Electronic Lab","secondary");
+  play.href="electronic-sound-lab.html?performance="+encodeURIComponent(composition.path);
+  const download=libraryElement("a","↓ Download JSON","secondary");
+  download.href=composition.url;
+  download.target="_blank";
+  download.rel="noopener noreferrer";
+  actions.append(play,download);
+  heading.append(title,actions);
+  row.append(heading);
+  return row;
+}
+async function listPikoCompositions() {
+  const response=await fetch(PIKO_TREE_API,{cache:"no-store"});
+  if(!response.ok)throw Error("Composition listing unavailable");
+  const catalog=await response.json();
+  if(catalog.truncated!==false||!Array.isArray(catalog.tree))
+    throw Error("Composition listing is incomplete");
+  return catalog.tree.filter(item=>item.type==="blob"&&performancePaths.test(item.path))
+    .map(item=>{
+      const path=item.path;
+      const parts=path.split("/");
+      return {path,name:parts.at(-1),project:parts[1],
+        url:PIKO_RECORD_ROOT+parts.map(encodeURIComponent).join("/")};
+    });
+}
 function renderRecording(recording) {
   const row = libraryElement("article", undefined, "library-record");
   const heading = libraryElement("div", undefined, "library-record-heading");
@@ -66,6 +100,14 @@ function renderPikoLibrary() {
   renderedQuery = query;
   const groups = new Map();
   let count = 0;
+  for(const composition of libraryCompositions){
+    const projectName=composition.project;
+    if(query&&![projectName,composition.name,"performance","composition"].some(
+      value=>value.toLowerCase().includes(query)))continue;
+    if(!groups.has(projectName))groups.set(projectName,[]);
+    groups.get(projectName).push({...composition,kind:"Performance",composition:true});
+    count++;
+  }
   for (const recording of libraryRecordings) {
     const key = recording.project;
     const projectName = key ?? "Unfiled recordings";
@@ -92,7 +134,7 @@ function renderPikoLibrary() {
     const populate = () => {
       if (populated) return;
       populated = true;
-      for (const recording of entries) content.append(renderRecording(recording));
+      for (const recording of entries) content.append(recording.composition?renderComposition(recording):renderRecording(recording));
     };
     section.open = Boolean(query) || openProjects.has(project);
     if (section.open) populate();
@@ -105,8 +147,8 @@ function renderPikoLibrary() {
     libraryProjects.append(section);
   }
   libraryStatus.textContent = query
-    ? `${count} of ${libraryRecordings.length} recordings`
-    : `${count} saved recordings · ${groups.size} folders`;
+    ? `${count} of ${libraryRecordings.length+libraryCompositions.length} library items`
+    : `${count} recordings and compositions · ${groups.size} folders`;
   if (!count) libraryStatus.textContent = query ? "No matching recordings." : "No saved recordings yet.";
 }
 
@@ -115,7 +157,7 @@ async function refreshPikoLibrary() {
   librarySearch.disabled = true;
   libraryStatus.textContent = "Loading recordings…";
   try {
-    libraryRecordings = await listPikoRecordings();
+    [libraryRecordings,libraryCompositions] = await Promise.all([listPikoRecordings(),listPikoCompositions()]);
     renderPikoLibrary();
   } catch (error) {
     libraryStatus.textContent = error.message || "Unable to load recordings.";

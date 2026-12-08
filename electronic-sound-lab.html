@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=a8019174e48c">
+<link rel="stylesheet" href="electronic-lab.css?v=orchestra-v1">
 <script src="electronic-synth.js?v=b250c8b8bd8b" defer></script>
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
-<script src="electronic-lab.js?v=8d46fb0b8a35" defer></script>
+<script src="electronic-performance.js?v=orchestra-v1" defer></script>
+<script src="electronic-lab.js?v=orchestra-v1" defer></script>
 </head>
 <body>
 <main>
@@ -25,9 +26,28 @@
 </nav>
 
 <section class="panel choose performance-console">
+  <div class="orchestra-timeline">
+    <strong>Performance timeline · JSON</strong>
+    <p>Record sound starts, stops and controller changes independently from WAV audio.</p>
+    <input id="performanceTitle" type="text" maxlength="100" value="Mushroom Orchestra" aria-label="Performance title">
+    <div class="transport">
+      <button id="performanceRecord" type="button">● Record Performance</button>
+      <button id="performancePlay" type="button" disabled>▶ Replay</button>
+      <button id="performanceStop" type="button" disabled>■ Stop Replay</button>
+      <button id="performanceSave" type="button" disabled>↓ Download JSON</button>
+      <label class="secondary capture-upload">↑ Import JSON
+        <input id="performanceLoad" type="file" accept=".json,application/json">
+      </label>
+    </div>
+    <div class="transport">
+      <input id="performanceProject" type="text" maxlength="80" placeholder="Public library project" aria-label="Public library project">
+      <button id="performancePublish" type="button" disabled>☁ Save to Public Library</button>
+    </div>
+    <p id="performanceStatus" role="status" aria-live="polite">Timeline ready. Double tap pads to play.</p>
+  </div>
   <div class="performance-toolbar">
     <div class="performance-transport">
-      <button type="button" class="play" id="liveStart" aria-pressed="false">▶ Play</button>
+      <button type="button" class="play" id="liveStart" aria-pressed="false">■ Stop All</button>
       <button type="button" id="recordStart" aria-pressed="false">● Record</button>
     </div>
     <div class="performance-status">
@@ -41,6 +61,7 @@
       <button type="button" data-control="motion" aria-pressed="false">Motion</button>
       <button type="button" data-control="space" aria-pressed="false">Space</button>
       <button type="button" data-control="tempo" aria-pressed="false">Tempo</button>
+      <button type="button" data-control="volume" aria-pressed="false">Volume</button>
     </div>
     <div class="performance-readout">
       <strong id="selectedName">Deep Sub</strong>
@@ -60,8 +81,9 @@
     <label class="control"><span class="control-head"><strong>Motion</strong><output id="motionValue">50%</output></span><input id="motion" type="range" min="0" max="100" step="1" value="50"><small>Pitch variation, movement, or attack</small></label>
     <label class="control"><span class="control-head"><strong>Space</strong><output id="spaceValue">25%</output></span><input id="space" type="range" min="0" max="100" step="1" value="25"><small>Short echo and stereo ambience</small></label>
     <label class="control"><span class="control-head"><strong>Tempo</strong><output id="tempoValue">108 BPM</output></span><input id="tempo" type="range" min="60" max="180" step="1" value="108"><small id="tempoHint">Speed of repeated notes or events</small></label>
+    <label class="control"><span class="control-head"><strong>Volume</strong><output id="volumeValue">100%</output></span><input id="volume" type="range" min="0" max="100" step="1" value="100"><small>Independent level of selected instrument</small></label>
   </div>
-  <p class="hint">The controls are shared across instruments, but each instrument interprets them differently. In LIVE mode, moving a control changes the sound during playback.</p>
+  <p class="hint">Each instrument retains its own settings when you select another sound. In LIVE mode, moving a control changes the sound during playback.</p>
 </section>
 
 
@@ -103,7 +125,7 @@
       </div>
       <p id="presetStatus" role="status" aria-live="polite">Ready to save or restore your experiment.</p>
     </div>
-  <p class="hint">Live recordings are limited to 120 seconds. Stereo WAV stays on your device.</p>
+  <p class="hint">Live stereo WAV recordings are limited to 120 seconds. Multiple instruments are mixed together.</p>
 </section>
 
 <section class="panel output" id="outputPanel" hidden>
