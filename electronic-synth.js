@@ -115,11 +115,11 @@
     const filter=ctx.createBiquadFilter();
     filter.type="lowpass";filter.Q.value=0.45;
     const [duration,depth,calibration]=profiles[mode];
-    const room=ctx.createConvolver();
-    // Android Chrome tablets are CPU-constrained: long, independent stereo
-    // convolutions can interrupt the real-time audio thread as voices are added.
+    // Android Chrome: isolate the high-cost per-voice convolution DSP.
+    // The dry channel remains fully functional; wet reverb is bypassed.
     const tabletAudio=/Android/i.test(navigator.userAgent);
-    room.buffer=roomImpulse(ctx,tabletAudio?Math.min(duration,0.65):duration);
+    const room=tabletAudio?ctx.createGain():ctx.createConvolver();
+    if(!tabletAudio)room.buffer=roomImpulse(ctx,duration);
     const roomTone=ctx.createBiquadFilter();
     roomTone.type="lowpass";roomTone.Q.value=0.5;
     const dry=ctx.createGain(),wet=ctx.createGain(),master=ctx.createGain();
@@ -151,7 +151,7 @@
     const space=p.space/100;
     set(mix.filter.frequency,Math.min(17000,1600+p.character*100));
     set(mix.dry.gain,1-0.35*space);
-    set(mix.wet.gain,space*mix.depth*1.15);
+    set(mix.wet.gain,/Android/i.test(navigator.userAgent)?0:space*mix.depth*1.15);
     set(mix.roomTone.frequency,8000-5500*space);
     set(mix.master.gain,0.65*mix.calibration*p.volume/100);
   }
