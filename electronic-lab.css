@@ -229,42 +229,34 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
   .chromatic-grid {gap:5px;}
   .chromatic-grid .instrument {border-radius:3px;}
 }
-.chromatic-grid .instrument:nth-child(1){--klee-top:#e7ad55;--klee-mid:#ae6738;--klee-bottom:#633c34;}
-.chromatic-grid .instrument:nth-child(2){--klee-top:#7a9a8b;--klee-mid:#426d69;--klee-bottom:#253f53;}
-.chromatic-grid .instrument:nth-child(3){--klee-top:#d7a8a0;--klee-mid:#ad6963;--klee-bottom:#653e58;}
-.chromatic-grid .instrument:nth-child(4){--klee-top:#aba3bd;--klee-mid:#6c628c;--klee-bottom:#343f6d;}
-.chromatic-grid .instrument:nth-child(5){--klee-top:#e3c36f;--klee-mid:#b88b44;--klee-bottom:#775639;}
-.chromatic-grid .instrument:nth-child(6){--klee-top:#c78e7a;--klee-mid:#99565a;--klee-bottom:#563b4a;}
-.chromatic-grid .instrument:nth-child(7){--klee-top:#91b1ad;--klee-mid:#5d858b;--klee-bottom:#344a62;}
-.chromatic-grid .instrument:nth-child(8){--klee-top:#b2b878;--klee-mid:#77905a;--klee-bottom:#455944;}
-.chromatic-grid .instrument:nth-child(9){--klee-top:#e2ac80;--klee-mid:#c5794b;--klee-bottom:#7c4c49;}
-.chromatic-grid .instrument:nth-child(10){--klee-top:#a4a3c2;--klee-mid:#666c9d;--klee-bottom:#3e426e;}
-.chromatic-grid .instrument:nth-child(11){--klee-top:#c3b280;--klee-mid:#8d7959;--klee-bottom:#4e5547;}
-.chromatic-grid .instrument:nth-child(12){--klee-top:#c998ad;--klee-mid:#956b8b;--klee-bottom:#584861;}
-.chromatic-grid .instrument:nth-child(13){--klee-top:#9caec1;--klee-mid:#607f99;--klee-bottom:#344b63;}
-.chromatic-grid .instrument:nth-child(14){--klee-top:#db9771;--klee-mid:#ae6650;--klee-bottom:#673e48;}
-.chromatic-grid .instrument:nth-child(15){--klee-top:#d7bb79;--klee-mid:#a38c53;--klee-bottom:#625844;}
-.chromatic-grid .instrument:nth-child(16){--klee-top:#85a9a4;--klee-mid:#497b87;--klee-bottom:#31515e;}
-.chromatic-grid .instrument:nth-child(17){--klee-top:#d59a68;--klee-mid:#ae774e;--klee-bottom:#65473e;}
-.chromatic-grid .instrument:nth-child(18){--klee-top:#b3ba82;--klee-mid:#798b5b;--klee-bottom:#495844;}
 
 /* Reuse the existing Klee pad palette for V3.3's additional 18 orchestra pads. */
 
-.chromatic-grid .instrument:nth-child(19){--klee-top:#e7ad55;--klee-mid:#ae6738;--klee-bottom:#633c34;}
-.chromatic-grid .instrument:nth-child(20){--klee-top:#7a9a8b;--klee-mid:#426d69;--klee-bottom:#253f53;}
-.chromatic-grid .instrument:nth-child(21){--klee-top:#d7a8a0;--klee-mid:#ad6963;--klee-bottom:#653e58;}
-.chromatic-grid .instrument:nth-child(22){--klee-top:#aba3bd;--klee-mid:#6c628c;--klee-bottom:#343f6d;}
-.chromatic-grid .instrument:nth-child(23){--klee-top:#e3c36f;--klee-mid:#b88b44;--klee-bottom:#775639;}
-.chromatic-grid .instrument:nth-child(24){--klee-top:#c78e7a;--klee-mid:#99565a;--klee-bottom:#563b4a;}
-.chromatic-grid .instrument:nth-child(25){--klee-top:#91b1ad;--klee-mid:#5d858b;--klee-bottom:#344a62;}
-.chromatic-grid .instrument:nth-child(26){--klee-top:#b2b878;--klee-mid:#77905a;--klee-bottom:#455944;}
-.chromatic-grid .instrument:nth-child(27){--klee-top:#e2ac80;--klee-mid:#c5794b;--klee-bottom:#7c4c49;}
-.chromatic-grid .instrument:nth-child(28){--klee-top:#a4a3c2;--klee-mid:#666c9d;--klee-bottom:#3e426e;}
-.chromatic-grid .instrument:nth-child(29){--klee-top:#c3b280;--klee-mid:#8d7959;--klee-bottom:#4e5547;}
-.chromatic-grid .instrument:nth-child(30){--klee-top:#c998ad;--klee-mid:#956b8b;--klee-bottom:#584861;}
-.chromatic-grid .instrument:nth-child(31){--klee-top:#9caec1;--klee-mid:#607f99;--klee-bottom:#344b63;}
-.chromatic-grid .instrument:nth-child(32){--klee-top:#db9771;--klee-mid:#ae6650;--klee-bottom:#673e48;}
-.chromatic-grid .instrument:nth-child(33){--klee-top:#d7bb79;--klee-mid:#a38c53;--klee-bottom:#625844;}
-.chromatic-grid .instrument:nth-child(34){--klee-top:#85a9a4;--klee-mid:#497b87;--klee-bottom:#31515e;}
-.chromatic-grid .instrument:nth-child(35){--klee-top:#d59a68;--klee-mid:#ae774e;--klee-bottom:#65473e;}
-.chromatic-grid .instrument:nth-child(36){--klee-top:#b3ba82;--klee-mid:#798b5b;--klee-bottom:#495844;}
+
+
+/* Klee families: pigment identity comes from stable instrument IDs, never pad position. */
+.color-family-legend {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+  margin:12px 0 15px;
+}
+.color-family-key {
+  display:flex;align-items:center;gap:8px;
+  min-width:0;padding:7px 9px;border:1px solid #c9bda9;
+  border-radius:4px;background:#fff9ed;color:#393432;
+  font-size:11px;line-height:1.35;font-weight:650;
+}
+.color-family-key::before {
+  content:"";display:inline-block;flex:0 0 13px;width:13px;height:13px;
+  background:var(--family-color);border:1px solid #4e453b55;border-radius:2px;
+}
+.chromatic-grid .instrument {border-top:4px solid var(--family-color);}
+.chromatic-grid .instrument,
+.chromatic-grid .instrument:hover,
+.chromatic-grid .instrument[aria-pressed=true] {
+  border-top-color:var(--family-color);
+}
+@media(max-width:650px) {
+  .color-family-legend {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .color-family-key {font-size:10px;padding:5px 6px;gap:5px}
+  .color-family-key::before {flex-basis:10px;width:10px;height:10px}
+}

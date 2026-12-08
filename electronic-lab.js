@@ -626,7 +626,18 @@
   async function startLive() {
     await startChannel(selected);
   }
-  const padHues=[158,65,224,276,24,342,192,178,43,245,110,306,211,12,48,199,31,86];
+  const colorFamilies=window.PikoColorFamilies;
+  if(!colorFamilies||synth.modes.some(mode=>!colorFamilies.forInstrument(mode.id)))
+    throw Error("Klee visual groups must cover every sound instrument");
+  const legend=el("colorFamilyLegend");
+  for(const family of colorFamilies.groups) {
+    const item=document.createElement("span");
+    item.className="color-family-key";
+    item.dataset.group=family.id;
+    item.style.setProperty("--family-color",family.color);
+    item.textContent=family.name;
+    legend.appendChild(item);
+  }
   function selectPad(mode) {
     if(selected===mode.id) return;
     selected=mode.id;
@@ -637,7 +648,14 @@
     button.type="button";
     button.className="instrument";
     button.dataset.mode=mode.id;
-    button.style.setProperty("--pad-hue",padHues[index%padHues.length]);
+    const visual=colorFamilies.forInstrument(mode.id);
+    button.dataset.group=visual.family.id;
+    button.style.setProperty("--family-color",visual.family.color);
+    button.style.setProperty("--klee-top",visual.colors[0]);
+    button.style.setProperty("--klee-mid",visual.colors[1]);
+    button.style.setProperty("--klee-bottom",visual.colors[2]);
+    button.style.setProperty("--pad-hue",String(Math.round(index*360/synth.modes.length)));
+    button.title=visual.family.name+" · "+mode.title;
     button.setAttribute("aria-pressed",String(selected===mode.id));
     button.setAttribute("aria-label",mode.title+". "+mode.description);
     const title=document.createElement("strong");

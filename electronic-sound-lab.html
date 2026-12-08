@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=klee-palette-v1">
+<link rel="stylesheet" href="electronic-lab.css?v=klee-families-v1">
 <script src="electronic-acoustic-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-repertoire-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-synth-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
 <script src="electronic-performance.js?v=integrated-v33" defer></script>
-<script src="electronic-lab.js?v=android-tablet-audio-v1" defer></script>
+<script src="electronic-klee-groups.js?v=klee-families-v1" defer></script>
+<script src="electronic-lab.js?v=klee-families-v1" defer></script>
 </head>
 <body>
 <main>
@@ -70,7 +71,8 @@
       <output id="performanceValue">Character · 55%</output>
     </div>
   </div>
-  <div class="instrument-grid chromatic-grid" id="instrumentGrid" role="group" aria-label="Eighteen playable sound pads"></div>
+  <div class="color-family-legend" id="colorFamilyLegend" role="group" aria-label="Instrument color families"></div>
+  <div class="instrument-grid chromatic-grid" id="instrumentGrid" role="group" aria-label="Thirty-six playable sound pads arranged in six color families"></div>
   <p class="mode-explanation" id="modeExplanation"></p>
   <p class="hint">Select a sound pad. Drag upward to increase the active controller, downward to decrease it.</p>
 </section>
@@ -110,7 +112,7 @@
     <span><strong>Use imported MIDI melody</strong><small>Off: original synthesized patterns. On: exact MIDI note pitches, start times, durations, and velocities.</small></span>
   </label>
   <p id="midiModeHint" class="hint"></p>
-  <p id="midiStatus" class="hint" role="status" aria-live="polite">No MIDI loaded. All eighteen sound machines can play independently.</p>
+  <p id="midiStatus" class="hint" role="status" aria-live="polite">No MIDI loaded. All thirty-six sound machines can play independently.</p>
   <p class="hint">With MIDI enabled, LIVE loops the chosen part. The sound sliders still control each instrument's electronic character.</p>
 </section>
 
