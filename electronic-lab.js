@@ -551,10 +551,16 @@
       live={ctx,bus,channels:new Map()};
       timer=setInterval(()=>{
         if(!live||live.ctx!==ctx||ctx.state==="closed") return;
-        try {
-          for(const session of live.channels.values())
+        for(const [mode,session] of [...live.channels]){
+          if(live?.ctx!==ctx)return;
+          if(live.channels.get(mode)!==session)continue;
+          try {
             scheduleSession(session,ctx.currentTime+0.13);
-        } catch(error) {stopLive().catch(()=>{});showLiveError(error);}
+          } catch(error) {
+            stopChannel(mode);
+            el("liveStatus").textContent=mode+" stopped after audio error: "+error.message;
+          }
+        }
       },35);
       return live;
     } catch(error) {
