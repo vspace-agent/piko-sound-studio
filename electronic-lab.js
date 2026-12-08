@@ -499,7 +499,10 @@
     rec.setAttribute("aria-pressed",String(capturing));
     rec.disabled=transportBusy||preparingRecording||Boolean(recordStopPromise)||Boolean(recording?.stopped);
     el("liveLight").classList.toggle("on",count>0);
-    el("liveStatus").textContent=count?count+" sound"+(count===1?"":"s")+" playing":"Stopped";
+    const audioState=live?.ctx.state;
+    el("liveStatus").textContent=count&&audioState!=="running"
+      ?count+" sound"+(count===1?"":"s")+" selected · audio "+audioState+" · tap a pad to resume"
+      :count?count+" sound"+(count===1?"":"s")+" playing":"Stopped";
     for(const pad of document.querySelectorAll(".instrument")){
       const playing=Boolean(live?.channels.has(pad.dataset.mode));
       pad.dataset.playing=String(playing);
@@ -537,7 +540,7 @@
   }
   async function ensureAudio() {
     if(live) {
-      if(live.ctx.state==="suspended") await live.ctx.resume();
+      if(live.ctx.state!=="running") await live.ctx.resume();
       return live;
     }
     const Context=window.AudioContext||window.webkitAudioContext;
@@ -549,6 +552,9 @@
       bus.gain.value=0.7;
       bus.connect(ctx.destination);
       live={ctx,bus,channels:new Map()};
+      ctx.addEventListener("statechange",()=>{
+        if(live?.ctx===ctx)syncTransport();
+      });
       timer=setInterval(()=>{
         if(!live||live.ctx!==ctx||ctx.state==="closed") return;
         for(const [mode,session] of [...live.channels]){
@@ -656,6 +662,9 @@
       moved=false;
       button.setPointerCapture(pointer);
       button.focus({preventScroll:true});
+      // Resume within the real touch gesture; Android may interrupt Web Audio.
+      if(live&&live.ctx.state!=="running")
+        live.ctx.resume().then(syncTransport).catch(showLiveError);
       selectPad(mode);
     });
     button.addEventListener("pointermove",event=>{

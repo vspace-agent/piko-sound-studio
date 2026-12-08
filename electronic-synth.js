@@ -116,7 +116,10 @@
     filter.type="lowpass";filter.Q.value=0.45;
     const [duration,depth,calibration]=profiles[mode];
     const room=ctx.createConvolver();
-    room.buffer=roomImpulse(ctx,duration);
+    // Android Chrome tablets are CPU-constrained: long, independent stereo
+    // convolutions can interrupt the real-time audio thread as voices are added.
+    const tabletAudio=/Android/i.test(navigator.userAgent);
+    room.buffer=roomImpulse(ctx,tabletAudio?Math.min(duration,0.65):duration);
     const roomTone=ctx.createBiquadFilter();
     roomTone.type="lowpass";roomTone.Q.value=0.5;
     const dry=ctx.createGain(),wet=ctx.createGain(),master=ctx.createGain();
