@@ -637,7 +637,7 @@
     button.type="button";
     button.className="instrument";
     button.dataset.mode=mode.id;
-    button.style.setProperty("--pad-hue",padHues[index]);
+    button.style.setProperty("--pad-hue",padHues[index%padHues.length]);
     button.setAttribute("aria-pressed",String(selected===mode.id));
     button.setAttribute("aria-label",mode.title+". "+mode.description);
     const title=document.createElement("strong");

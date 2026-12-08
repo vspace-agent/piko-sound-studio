@@ -1,8 +1,10 @@
 /* Piko Performance V1: validated, chronological control events, not audio samples. */
 (() => {
   "use strict";
-  const MODES = new Set(["sub","acid","fm","pad","pulse","glitch","bells","ocean",
+  const LEGACY_MODES = new Set(["sub","acid","fm","pad","pulse","glitch","bells","ocean",
     "wind","magnetic","circuit","cloud","gravity","resonance","organ","harp","balalaika","bamboo"]);
+  const MODES = new Set(window.ElectronicSoundEngine?.modes.map(mode=>mode.id)||[]);
+  if(MODES.size!==36)throw Error("V3.3 sound engine must load before performance recorder");
   const LIMITS = Object.freeze({
     pitch:[55,440],character:[0,100],motion:[0,100],space:[0,100],
     tempo:[60,180],volume:[0,100]
@@ -27,8 +29,10 @@
       throw Error("Invalid performance title or duration");
     const channels=input.channels;
     if(!channels||typeof channels!=="object"||Array.isArray(channels)||
-       Object.keys(channels).length!==MODES.size||
-       Object.keys(channels).some(key=>!MODES.has(key)))
+       ![MODES.size,LEGACY_MODES.size].includes(Object.keys(channels).length)||
+        Object.keys(channels).some(key=>!MODES.has(key))||
+        (Object.keys(channels).length===LEGACY_MODES.size &&
+         Object.keys(channels).some(key=>!LEGACY_MODES.has(key))))
       throw Error("Invalid performance channels");
     const normalized={};
     for(const [mode,params] of Object.entries(channels))normalized[mode]=settings(params);

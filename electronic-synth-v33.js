@@ -268,7 +268,8 @@
     character:clamp(x.character,0,100),
     motion:clamp(x.motion,0,100),
     space:clamp(x.space,0,100),
-    tempo:clamp(x.tempo,60,180)
+    tempo:clamp(x.tempo,60,180),
+    volume:clamp(x.volume??100,0,100)
   });
   const noiseCache = new WeakMap();
   function noise(ctx) {
@@ -306,14 +307,12 @@
     const input=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain();
     const master=ctx.createGain(),filter=ctx.createBiquadFilter();
     filter.type="lowpass";filter.Q.value=0.45;
-    master.gain.value=0.65;
+    master.gain.value=0.65*controls(params).volume/100;
     input.connect(filter);filter.connect(dry);dry.connect(master);
     wet.connect(master);
-    // Android Chrome: omit six feedback-delay reverberation paths to protect
-    // the real-time audio thread on Lenovo-class touchscreen hardware.
-    const lightweightAndroid=/Android/i.test(navigator.userAgent);
+    const tabletAudio=/Android/i.test(navigator.userAgent);
     const paths=[];
-    if(!lightweightAndroid) [0.73,0.89,1.07,1.31,1.57,1.91].forEach((ratio,i)=>{
+    if(!tabletAudio) [0.73,0.89,1.07,1.31,1.57,1.91].forEach((ratio,i)=>{
       const delay=ctx.createDelay(2);
       const damping=ctx.createBiquadFilter(),feedback=ctx.createGain();
       const reflection=ctx.createGain(),pan=ctx.createStereoPanner();
@@ -349,6 +348,7 @@
       if(initial) param.setValueAtTime(value,t);
       else param.setTargetAtTime(value,t,time);
     };
+    set(mix.master.gain,0.65*p.volume/100);
     set(mix.filter.frequency,Math.min(mix.ctx.sampleRate*0.45,18000));
     set(mix.dry.gain,1-0.52*x);
     set(mix.wet.gain,mix.paths.length?0.9*Math.pow(x,0.8):0);
@@ -437,7 +437,7 @@
     source.stop(at+duration);
   }
 
-  function trigger(ctx,bus,mode,raw,at,index,midiNote=null,energyIndex=index) {
+  function trigger(ctx,bus,mode,raw,at,index,midiNote=null,energyIndex=index,liveVoice=null) {
     const p=controls(raw), character=p.character/100, motion=p.motion/100;
     const base=p.pitch, beat=60/p.tempo;
     const sequence=[1,1.12246,1.33484,1.49831,1.78180,1.33484,1.12246,0.8909];
@@ -448,6 +448,7 @@
     out.gain.value=eventEnergy(energyIndex,p.motion)*
       (midiNote?.demo ? (midiNote.velocity/127)**1.25 : 1);
     out.connect(bus.input);
+    if(liveVoice) liveVoice.output=out;
     const cleanup=ctx.createBufferSource();
     cleanup.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
     cleanup.onended=()=>out.disconnect();
@@ -908,7 +909,7 @@
         lfo(g.gain,p=>rate(p,0.39+i*0.17),p=>0.12*p.motion/100);
       });
     }
-    const patch={sources,update:p=>updates.forEach(fn=>fn(p))};
+    const patch={sources,output,update:p=>updates.forEach(fn=>fn(p))};
     patch.update(session.params);
     return patch;
   }
@@ -1000,13 +1001,149 @@
     return count;
   }
 
+  // Touch performance uses the same instrument models and master effects.
+  const touchSustain=new Set(["organ","violin","cello","erhu","bamboo"]);
+  const touchPluck=new Set(["harp","guitar","guzheng","balalaika","piano","kalimba","bowl","bells","mallets","drums"]);
+  function createTouchSession(ctx,mode,params) {
+    const session=createSession(ctx,mode,params);
+    session.repertoire=null;
+    session.touch={voices:new Map(),serial:0};
+    if(session.continuous){
+      session.continuous.output.gain.cancelScheduledValues(ctx.currentTime);
+      session.continuous.output.gain.setValueAtTime(0,ctx.currentTime);
+    }
+    return session;
+  }
+  function touchExpression(session) {
+    if(!session.continuous) return;
+    const {ctx,touch,continuous}=session;
+    const points=[...touch.voices.values()];
+    const n=points.length;
+    continuous.output.gain.setTargetAtTime(n?0.7:0,ctx.currentTime,n?0.045:0.09);
+    if(!n) return;
+    const x=points.reduce((sum,v)=>sum+v.x,0)/n;
+    const y=points.reduce((sum,v)=>sum+v.y,0)/n;
+    continuous.update(controls({...session.params,
+      pitch:55*Math.pow(8,x),character:100*(1-y)}));
+  }
+  function touchOff(session,id,immediate=false) {
+    if(!session?.touch) return;
+    const voice=session.touch.voices.get(id);
+    if(!voice) return;
+    session.touch.voices.delete(id);
+    if(session.continuous){touchExpression(session);return;}
+    if(voice.oneShot&&!immediate) return;
+    const now=session.ctx.currentTime;
+    const release=immediate?0.025:voice.release;
+    if(voice.output){
+      voice.output.gain.cancelScheduledValues(now);
+      voice.output.gain.setTargetAtTime(0,now,release/4);
+    }
+    for(const source of voice.sources){
+      try{source.stop(now+release+0.02);}catch(_){}
+    }
+    if(voice.output){
+      const cleanup=session.ctx.createBufferSource();
+      cleanup.buffer=session.ctx.createBuffer(1,1,session.ctx.sampleRate);
+      cleanup.onended=()=>voice.output.disconnect();
+      cleanup.start(now+release+0.04);
+    }
+  }
+  function touchOn(session,id,pitch,x=0.5,y=0.5) {
+    if(!session?.touch) throw new Error("Not a touch session");
+    touchOff(session,id,true);
+    const {ctx,mode,touch}=session;
+    if(touch.voices.size>=10)
+      touchOff(session,touch.voices.keys().next().value,true);
+    const voice={x:clamp(x,0,1),y:clamp(y,0,1),pitch,
+      sources:[],output:null,oneShot:touchPluck.has(mode),
+      release:mode==="cello"?0.42:touchSustain.has(mode)?0.22:0.08};
+    touch.voices.set(id,voice);
+    if(session.continuous){touchExpression(session);return voice;}
+    const at=ctx.currentTime+0.008;
+    const sustained=touchSustain.has(mode);
+    const held=sustained?30:voice.oneShot?1.4:0.65;
+    // Track native sources through a narrow context adapter, without
+    // changing oscillator construction or the established instrument models.
+    const tracked=new Proxy(ctx,{
+      get(target,key){
+        const value=Reflect.get(target,key,target);
+        if(typeof value!=="function") return value;
+        if(key==="createOscillator"||key==="createBufferSource")
+          return (...args)=>{
+            const source=value.apply(target,args);
+            voice.sources.push(source);
+            return source;
+          };
+        return value.bind(target);
+      }
+    });
+    try{
+      trigger(tracked,session.mix,mode,
+        {...session.params,character:clamp(session.params.character+(0.5-voice.y)*60,0,100)},
+        at,touch.serial++,{pitch:Math.round(clamp(pitch,0,127)),start:0,end:held},0,voice);
+      if(voice.output){
+        voice.baseGain=voice.output.gain.value;
+        voice.output.gain.value=voice.baseGain*(0.35+0.65*(1-voice.y));
+      }
+      return voice;
+    }catch(error){
+      touchOff(session,id,true);
+      throw error;
+    }
+  }
+  function touchMove(session,id,pitch,x,y) {
+    const voice=session?.touch?.voices.get(id);
+    if(!voice) return;
+    voice.x=clamp(x,0,1);voice.y=clamp(y,0,1);
+    if(session.continuous){touchExpression(session);return;}
+    if(voice.oneShot) return;
+    const cents=100*(pitch-voice.pitch);
+    for(const source of voice.sources){
+      if(source.detune)
+        source.detune.setTargetAtTime(cents,session.ctx.currentTime,0.035);
+    }
+    if(voice.output)
+      voice.output.gain.setTargetAtTime(voice.baseGain*(0.35+0.65*(1-voice.y)),session.ctx.currentTime,0.04);
+  }
+  function touchAllOff(session) {
+    if(!session?.touch) return;
+    for(const id of [...session.touch.voices.keys()]) touchOff(session,id,true);
+  }
   function change(session,params) {
     session.params=controls(params);
     updateMix(session.mix,session.params);
     if(session.continuous) session.continuous.update(session.params);
+    if(session.touch&&session.continuous) touchExpression(session);
+  }
+  function dispose(session) {
+    if(!session)return;
+    mute(session);
+    const at=session.ctx.currentTime+0.065;
+    for(const source of session.continuous?.sources||[]) {
+      try {source.stop(at);}catch(_){}
+    }
+    for(const source of session.touch?.voices?.values?.()||[]) {
+      try {source.stop?.(at);}catch(_){}
+    }
+    setTimeout(()=>{
+      for(const source of session.continuous?.sources||[]) {
+        try{source.disconnect();}catch(_){}
+      }
+      try{session.continuous?.output?.disconnect();}catch(_){}
+      for(const key of ["input","filter","dry","wet","limiter","master"]){
+        try{session.mix[key]?.disconnect();}catch(_){}
+      }
+      for(const path of session.mix.paths||[]){
+        for(const node of Object.values(path)){
+          try{node?.disconnect?.();}catch(_){}
+        }
+      }
+    },100);
   }
   function mute(session) {
     if (!session) return;
+    touchAllOff(session);
     session.mix.master.gain.setTargetAtTime(0,session.ctx.currentTime,0.012);
   }
   function wav(buffer) {
@@ -1028,6 +1165,6 @@
     return new Blob([ab],{type:"audio/wav"});
   }
   return (window.ElectronicSoundEngine={
-    modes:MODES,isContinuous,controls,spaceTail,createSession,scheduleUntil,createMidiSession,scheduleMidiUntil,change,mute,wav
+    modes:MODES,isContinuous,controls,spaceTail,createSession,scheduleUntil,createMidiSession,scheduleMidiUntil,createTouchSession,touchOn,touchMove,touchOff,touchAllOff,change,mute,dispose,wav
   });
 })();

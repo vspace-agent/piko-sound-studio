@@ -247,3 +247,24 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
 .chromatic-grid .instrument:nth-child(16){--klee-top:#85a9a4;--klee-mid:#497b87;--klee-bottom:#31515e;}
 .chromatic-grid .instrument:nth-child(17){--klee-top:#d59a68;--klee-mid:#ae774e;--klee-bottom:#65473e;}
 .chromatic-grid .instrument:nth-child(18){--klee-top:#b3ba82;--klee-mid:#798b5b;--klee-bottom:#495844;}
+
+/* Reuse the existing Klee pad palette for V3.3's additional 18 orchestra pads. */
+
+.chromatic-grid .instrument:nth-child(19){--klee-top:#e7ad55;--klee-mid:#ae6738;--klee-bottom:#633c34;}
+.chromatic-grid .instrument:nth-child(20){--klee-top:#7a9a8b;--klee-mid:#426d69;--klee-bottom:#253f53;}
+.chromatic-grid .instrument:nth-child(21){--klee-top:#d7a8a0;--klee-mid:#ad6963;--klee-bottom:#653e58;}
+.chromatic-grid .instrument:nth-child(22){--klee-top:#aba3bd;--klee-mid:#6c628c;--klee-bottom:#343f6d;}
+.chromatic-grid .instrument:nth-child(23){--klee-top:#e3c36f;--klee-mid:#b88b44;--klee-bottom:#775639;}
+.chromatic-grid .instrument:nth-child(24){--klee-top:#c78e7a;--klee-mid:#99565a;--klee-bottom:#563b4a;}
+.chromatic-grid .instrument:nth-child(25){--klee-top:#91b1ad;--klee-mid:#5d858b;--klee-bottom:#344a62;}
+.chromatic-grid .instrument:nth-child(26){--klee-top:#b2b878;--klee-mid:#77905a;--klee-bottom:#455944;}
+.chromatic-grid .instrument:nth-child(27){--klee-top:#e2ac80;--klee-mid:#c5794b;--klee-bottom:#7c4c49;}
+.chromatic-grid .instrument:nth-child(28){--klee-top:#a4a3c2;--klee-mid:#666c9d;--klee-bottom:#3e426e;}
+.chromatic-grid .instrument:nth-child(29){--klee-top:#c3b280;--klee-mid:#8d7959;--klee-bottom:#4e5547;}
+.chromatic-grid .instrument:nth-child(30){--klee-top:#c998ad;--klee-mid:#956b8b;--klee-bottom:#584861;}
+.chromatic-grid .instrument:nth-child(31){--klee-top:#9caec1;--klee-mid:#607f99;--klee-bottom:#344b63;}
+.chromatic-grid .instrument:nth-child(32){--klee-top:#db9771;--klee-mid:#ae6650;--klee-bottom:#673e48;}
+.chromatic-grid .instrument:nth-child(33){--klee-top:#d7bb79;--klee-mid:#a38c53;--klee-bottom:#625844;}
+.chromatic-grid .instrument:nth-child(34){--klee-top:#85a9a4;--klee-mid:#497b87;--klee-bottom:#31515e;}
+.chromatic-grid .instrument:nth-child(35){--klee-top:#d59a68;--klee-mid:#ae774e;--klee-bottom:#65473e;}
+.chromatic-grid .instrument:nth-child(36){--klee-top:#b3ba82;--klee-mid:#798b5b;--klee-bottom:#495844;}
