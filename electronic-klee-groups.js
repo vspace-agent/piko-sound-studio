@@ -1,17 +1,14 @@
-/* Piko Klee Color Families V1 — visual metadata only; independent of synthesis and playback order. */
+/* Piko Klee Color Families V2: three genuine synthesis families, not arbitrary six-pad groups. */
 (() => {
   "use strict";
-  const families = [
-    {id:"ember",name:"Ember · Electronic Pulses",color:"#A84D32",instruments:["sub", "acid", "fm", "pulse", "glitch", "bells"],pigments:[["#d9a6a1", "#cb4135", "#83241c"], ["#c69c86", "#9e5834", "#582f19"], ["#d29a8f", "#b8452f", "#6e2517"], ["#c1997c", "#925a31", "#4c2d16"], ["#cf8b87", "#ae352d", "#651a15"], ["#bd8872", "#87482d", "#402013"]]},
-    {id:"sun",name:"Sun · Electric Percussion",color:"#D39A35",instruments:["rubber", "sparks", "laser", "bitcrusher", "mallets", "drums"],pigments:[["#ead4bf", "#df964f", "#b56518"], ["#dacba1", "#cda634", "#856a1b"], ["#e3cbac", "#db953a", "#9e6315"], ["#d5cb96", "#c1a930", "#786818"], ["#e0c0a3", "#d98030", "#945014"], ["#d1bd8b", "#b58e2d", "#6b5216"]]},
-    {id:"water",name:"Water · Flowing Atmospheres",color:"#327E91",instruments:["pad", "ocean", "wind", "magnetic", "circuit", "cloud"],pigments:[["#94cdd0", "#36adb3", "#1c686c"], ["#7ba7bb", "#346e88", "#173643"], ["#82bfc8", "#3091a0", "#175058"], ["#719bb6", "#305e7c", "#132a38"], ["#7ac2c4", "#2d9397", "#144d4f"], ["#669db1", "#2b5e71", "#10252e"]]},
-    {id:"night",name:"Night · Cosmic Textures",color:"#796392",instruments:["gravity", "resonance", "aurora", "deep_space", "forest", "choir"],pigments:[["#c7c1d4", "#8371aa", "#544477"], ["#b6a6c1", "#7b5994", "#49335a"], ["#bcb2ca", "#7a61a0", "#4c3a67"], ["#b19dbb", "#78538b", "#442d50"], ["#b3abc5", "#6f5c9a", "#42365f"], ["#a694b5", "#694e81", "#382846"]]},
-    {id:"forest",name:"Forest · Keys & Plucked Strings",color:"#688557",instruments:["organ", "harp", "balalaika", "bamboo", "piano", "guitar"],pigments:[["#bfcab2", "#82a261", "#52683a"], ["#a0b798", "#5e8550", "#324a2a"], ["#b0c0a3", "#719356", "#425731"], ["#95b18f", "#537b4a", "#294024"], ["#adbb9c", "#718b52", "#3f502c"], ["#91ab86", "#527244", "#26361f"]]},
-    {id:"rose",name:"Rose · Bowed & Resonant Voices",color:"#B85D70",instruments:["violin", "cello", "guzheng", "erhu", "bowl", "kalimba"],pigments:[["#e6cfd8", "#c97392", "#a2385e"], ["#d3b5b8", "#b15c65", "#77353c"], ["#debfc7", "#c1607c", "#8f324c"], ["#cdabac", "#ac5254", "#6d3031"], ["#dab7c4", "#be587e", "#862f50"], ["#c7a2a7", "#a14e59", "#622c33"]]}
+  const families=[
+    {id:"event",name:"Electronic \u00b7 Triggered Sounds",color:"#A84D32",instruments:["sub", "acid", "fm", "pulse", "glitch", "bells", "rubber", "sparks", "laser", "bitcrusher", "mallets", "drums"],pigments:[["#dca2a2", "#cd3636", "#831a1a"], ["#c5887e", "#974031", "#4d1d15"], ["#d5a791", "#bd5d2f", "#703316"], ["#c29777", "#8f592f", "#452913"], ["#d18c86", "#b1362c", "#631a13"], ["#bc816a", "#82432a", "#381b0f"], ["#dab49c", "#c96d32", "#7d4018"], ["#c88685", "#9e3634", "#551917"], ["#d7a595", "#c15530", "#742e17"], ["#c08e73", "#8b4f2e", "#412312"], ["#d3938a", "#b53f2d", "#671f14"], ["#c49d7c", "#955f31", "#4b2e15"]]},
+    {id:"continuous",name:"Atmospheric \u00b7 Continuous Sounds",color:"#327E91",instruments:["pad", "ocean", "wind", "magnetic", "circuit", "cloud", "gravity", "resonance", "aurora", "deep_space", "forest", "choir"],pigments:[["#94d2d1", "#35b6b3", "#1a6c6a"], ["#72b1b9", "#317781", "#133439"], ["#84b6cb", "#3082a5", "#154559"], ["#6b98b6", "#2e5b79", "#122736"], ["#79c3c7", "#2d9399", "#124a4d"], ["#5f9cb0", "#295c6c", "#122d36"], ["#8fb8d0", "#3483b0", "#184a66"], ["#79bdbc", "#338887", "#154040"], ["#87bdcd", "#318ea9", "#164e5e"], ["#689bb4", "#2c5e76", "#122a36"], ["#7dc1c8", "#2e919d", "#134b51"], ["#7099b9", "#305d7f", "#122737"]]},
+    {id:"acoustic",name:"Acoustic \u00b7 Modeled Instruments",color:"#688557",instruments:["organ", "harp", "balalaika", "bamboo", "piano", "guitar", "violin", "cello", "guzheng", "erhu", "bowl", "kalimba"],pigments:[["#c3cfb0", "#8aaa5b", "#556c33"], ["#a0b98c", "#628545", "#304420"], ["#acc6a2", "#669d51", "#395c2c"], ["#8db586", "#4b7f41", "#223d1d"], ["#adc099", "#71934c", "#3d5227"], ["#8bae7b", "#4d733b", "#1f3117"], ["#b2ccac", "#67a756", "#3c6730"], ["#abbc92", "#708c48", "#3a4b23"], ["#b1c8a5", "#6da053", "#3f602d"], ["#8eb383", "#4e7b40", "#233a1b"], ["#aec29c", "#6f964d", "#3d5528"], ["#91b88a", "#4d8444", "#24421f"]]}
   ];
-  const byInstrument = new Map();
-  for (const family of families) {
-    family.instruments.forEach((id,index) => {
+  const byInstrument=new Map();
+  for(const family of families) {
+    family.instruments.forEach((id,index)=>{
       if(byInstrument.has(id))throw Error("Duplicate visual instrument identity: "+id);
       byInstrument.set(id,{family,colors:family.pigments[index]});
     });

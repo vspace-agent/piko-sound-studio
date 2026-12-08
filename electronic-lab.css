@@ -234,7 +234,7 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
 
 
 
-/* Klee families: pigment identity comes from stable instrument IDs, never pad position. */
+/* Three synthesis families: 12 related Klee pigments per family, keyed by stable instrument ID. */
 .color-family-legend {
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
   margin:12px 0 15px;
