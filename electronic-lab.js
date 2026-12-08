@@ -514,7 +514,7 @@
   function updateMixHeadroom(state=live) {
     if(!state)return;
     const count=Math.max(1,state.channels.size);
-    state.bus.gain.setTargetAtTime(0.7/Math.sqrt(count),state.ctx.currentTime,0.025);
+    state.bus.gain.setTargetAtTime(0.85/Math.pow(count,0.25),state.ctx.currentTime,0.025);
   }
   function connectSession(ctx,bus,mode) {
     const params={...channelSettings.get(mode)};
