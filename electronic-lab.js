@@ -538,41 +538,54 @@
     live.channels.set(mode,next);
     synth.dispose(old);
   }
+  // Unlock from a genuine pointer gesture: on WebKit and Chrome a suspended
+  // AudioContext may not resolve resume() until a source has been started.
+  function gestureUnlockAudio() {
+    if(live?.ctx.state==="running")return;
+    if(!live)return;
+    const ctx=live.ctx;
+    if(ctx.state==="closed")return;
+    // A one-frame zero-valued source establishes an actual audio render quantum.
+    // The sample is silent and adds no audible tone to the performance.
+    const source=ctx.createBufferSource();
+    source.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+    source.connect(ctx.destination);
+    source.start();
+    source.onended=()=>source.disconnect();
+    if(ctx.state!=="running")ctx.resume().catch(showLiveError);
+  }
   async function ensureAudio() {
-    if(live) {
-      if(live.ctx.state!=="running") await live.ctx.resume();
+    if(live){
+      if(live.ctx.state!=="running")await live.ctx.resume();
       return live;
     }
     const Context=window.AudioContext||window.webkitAudioContext;
-    if(!Context) throw new Error("Web Audio unavailable in this browser");
-    const ctx=new Context({sampleRate:44100});
-    try {
-      await ctx.resume();
-      const bus=ctx.createGain();
-      bus.gain.value=0.7;
-      bus.connect(ctx.destination);
-      live={ctx,bus,channels:new Map()};
-      ctx.addEventListener("statechange",()=>{
-        if(live?.ctx===ctx)syncTransport();
-      });
-      timer=setInterval(()=>{
-        if(!live||live.ctx!==ctx||ctx.state==="closed") return;
-        for(const [mode,session] of [...live.channels]){
-          if(live?.ctx!==ctx)return;
-          if(live.channels.get(mode)!==session)continue;
-          try {
-            scheduleSession(session,ctx.currentTime+0.13);
-          } catch(error) {
-            stopChannel(mode);
-            el("liveStatus").textContent=mode+" stopped after audio error: "+error.message;
-          }
+    if(!Context)throw new Error("Web Audio unavailable in this browser");
+    const ctx=new Context();
+    const bus=ctx.createGain();
+    bus.gain.value=0.7;
+    bus.connect(ctx.destination);
+    live={ctx,bus,channels:new Map()};
+    ctx.addEventListener("statechange",()=>{
+      if(live?.ctx===ctx)syncTransport();
+    });
+    timer=setInterval(()=>{
+      if(!live||live.ctx!==ctx||ctx.state==="closed")return;
+      for(const [mode,session] of [...live.channels]){
+        if(live?.ctx!==ctx)return;
+        if(live.channels.get(mode)!==session)continue;
+        try {
+          scheduleSession(session,ctx.currentTime+0.13);
+        } catch(error) {
+          stopChannel(mode);
+          el("liveStatus").textContent=mode+" stopped after audio error: "+error.message;
         }
-      },35);
-      return live;
-    } catch(error) {
-      await ctx.close().catch(()=>{});
-      throw error;
-    }
+      }
+    },35);
+    // Do not await resume before making the sound graph available: iOS may
+    // suspend the promise until a source is scheduled on the same context.
+    gestureUnlockAudio();
+    return live;
   }
   async function startChannel(mode) {
     if(live?.channels.has(mode)) return;
@@ -680,9 +693,10 @@
       moved=false;
       button.setPointerCapture(pointer);
       button.focus({preventScroll:true});
-      // Resume within the real touch gesture; Android may interrupt Web Audio.
-      if(live&&live.ctx.state!=="running")
-        live.ctx.resume().then(syncTransport).catch(showLiveError);
+      // Prepare and unlock during the trusted iOS pointer gesture, not only
+      // in the subsequent Promise-based double-tap playback queue.
+      if(!live)ensureAudio().catch(showLiveError);
+      else if(live.ctx.state!=="running")gestureUnlockAudio();
       selectPad(mode);
     });
     button.addEventListener("pointermove",event=>{
