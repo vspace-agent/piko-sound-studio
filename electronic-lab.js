@@ -908,6 +908,7 @@
           ", stopped; tap to play, double tap to open player"));
       if(pad.dataset.mode===selected){
         el("mainSoundControls").dataset.inactive=String(!playing);
+        if(!playing)hideTileEditor();
         el("mainControlStatus").textContent=playing?"Playing · adjust overall sound":
           "Stopped · controls ready for next playback";
       }
@@ -1054,8 +1055,7 @@
     if(!synth.modes.some(mode=>mode.id===tap.mode))return;
     if(tap.playing){
       if(selected===tap.mode){
-        showActiveControl();
-        el("mainSoundControls").scrollIntoView({block:"nearest",behavior:"smooth"});
+        showTileEditor();
       }
     }else queueChannelStart(tap.mode);
   }
@@ -1112,11 +1112,13 @@
   // Keep the original editor inputs as the single source of sound parameters.
   const mainSoundControls=document.createElement("section");
   mainSoundControls.id="mainSoundControls";
-  mainSoundControls.className="piko-main-sound-controls";
+  mainSoundControls.className="piko-main-sound-controls piko-sound-tile-editor";
   mainSoundControls.setAttribute("aria-label","Controls for selected sound");
+  mainSoundControls.hidden=true;
   mainSoundControls.innerHTML=`
     <div class="piko-main-controls-heading">
       <strong id="mainControlTitle">Sound controls</strong>
+      <button id="tileEditorClose" type="button" aria-label="Close sound controls">×</button>
       <span id="mainControlStatus" role="status">Ready to shape sound</span>
     </div>
     <div class="piko-main-control-tabs" role="group" aria-label="Sound controls"></div>
@@ -1124,15 +1126,49 @@
   function placeControlsInColorPanel(){
     const visual=colorFamilies.forInstrument(selected);
     const family=familyPanels.get(visual.family.id);
-    if(family&&mainSoundControls.parentElement!==family)
-      family.insertBefore(mainSoundControls,family.querySelector(".piko-family-grid"));
+    if(!family)return;
+    if(mainSoundControls.parentElement!==family)family.append(mainSoundControls);
+    const tile=family.querySelector('.instrument[data-mode="'+selected+'"]');
+    if(!tile)return;
+    const frame=family.getBoundingClientRect();
+    const rect=tile.getBoundingClientRect();
+    const width=Math.min(340,Math.max(230,frame.width-20));
+    const left=Math.max(8,Math.min(rect.left-frame.left,frame.width-width-8));
+    mainSoundControls.style.left=left+"px";
+    // Anchor the editor alongside the selected painted tile, never across
+    // its tap target: double-tapping the sound must remain possible.
+    const editorHeight=mainSoundControls.hidden?225:mainSoundControls.offsetHeight;
+    const below=rect.bottom-frame.top+7;
+    const above=rect.top-frame.top-editorHeight-7;
+    const top=below+editorHeight<=frame.height-8?below:above>=8?above:below;
+    mainSoundControls.style.top=top+"px";
+    mainSoundControls.style.width=width+"px";
+    mainSoundControls.style.setProperty("--tile-top",tile.style.getPropertyValue("--klee-top"));
+    mainSoundControls.style.setProperty("--tile-mid",tile.style.getPropertyValue("--klee-mid"));
+    mainSoundControls.style.setProperty("--tile-bottom",tile.style.getPropertyValue("--klee-bottom"));
   }
+  function hideTileEditor(){
+    mainSoundControls.hidden=true;
+    mainSoundControls.dataset.open="false";
+  }
+  function showTileEditor(){
+    mainSoundControls.hidden=false;
+    mainSoundControls.dataset.open="true";
+    showActiveControl();
+    placeControlsInColorPanel();
+  }
+  // The selected sound keeps playing when its compact controls close.
+  mainSoundControls.querySelector("#tileEditorClose").addEventListener("click",hideTileEditor);
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&!mainSoundControls.hidden)hideTileEditor();
+  });
   // Place before first selection, then move with the selected instrument.
   placeControlsInColorPanel();
   function selectPad(mode) {
     if(selected===mode.id) return;
     disposeTouchSession();
     selected=mode.id;
+    hideTileEditor();
     placeControlsInColorPanel();
     showMode();
     if(!el("touchPanel").hidden)drawTouchSurface();
@@ -1189,8 +1225,10 @@
             const initiallyPlaying=pendingPadTap.playing;
             pendingPadTap=null;
             selectPad(mode);
-            if(initiallyPlaying)queueChannelStop(mode.id);
-            else showTouchWindow(true);
+            if(initiallyPlaying){
+              hideTileEditor();
+              queueChannelStop(mode.id);
+            }else showTouchWindow(true);
           }else{
             if(pendingPadTap){
               clearTimeout(pendingPadTap.timer);
@@ -1211,7 +1249,7 @@
     button.addEventListener("click",event=>{
       if(event.detail===0){
         selectPad(mode);
-        if(live?.channels.has(mode.id)||melodyLoops.has(mode.id))showActiveControl();
+        if(live?.channels.has(mode.id)||melodyLoops.has(mode.id))showTileEditor();
         else queueChannelStart(mode.id);
       }
     });
