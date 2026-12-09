@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=klee-three-families-v1">
+<link rel="stylesheet" href="electronic-lab.css?v=compact-selected-pad-v1">
 <script src="electronic-acoustic-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-repertoire-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-synth-v33.js?v=integrated-v33" defer></script>
@@ -29,8 +29,8 @@
 </nav>
 
 <section class="panel choose performance-console">
-  <div class="orchestra-timeline">
-    <strong>Performance timeline · JSON</strong>
+  <details class="orchestra-timeline" id="orchestraTimeline" open>
+    <summary>Performance timeline · JSON</summary>
     <p>Record sound starts, stops and controller changes independently from WAV audio.</p>
     <input id="performanceTitle" type="text" maxlength="100" value="Mushroom Orchestra" aria-label="Performance title">
     <div class="transport">
@@ -47,7 +47,7 @@
       <button id="performancePublish" type="button" disabled>☁ Save to Public Library</button>
     </div>
     <p id="performanceStatus" role="status" aria-live="polite">Timeline ready. Double tap pads to play.</p>
-  </div>
+  </details>
   <div class="performance-toolbar">
     <div class="performance-transport">
       <button type="button" class="play" id="liveStart" aria-pressed="false">■ Stop All</button>

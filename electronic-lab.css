@@ -260,3 +260,36 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
   .color-family-key {font-size:10px;padding:5px 6px;gap:5px}
   .color-family-key::before {flex-basis:10px;width:10px;height:10px}
 }
+
+
+/* Phone performance surface: prioritize 36 playable pads and six controllers.
+   Selected pad is taller; the timeline remains accessible via its disclosure. */
+.orchestra-timeline>summary {
+  cursor:pointer;font-weight:650;font-size:14px;min-height:24px;
+}
+@media(max-width:650px) {
+  .performance-console {padding:8px;}
+  .orchestra-timeline {padding:7px 9px;margin-bottom:6px;}
+  .orchestra-timeline>summary {font-size:12px;}
+  .performance-toolbar {padding:4px 0 6px;margin-bottom:5px;}
+  .performance-transport button {min-height:39px;}
+  .performance-status {margin:3px 0;}
+  .controller-select button {min-height:34px;padding:4px 0;}
+  .performance-readout {margin-top:5px;font-size:11px;}
+  .color-family-legend {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:4px;margin:6px 0;
+  }
+  .color-family-key {font-size:9px;padding:4px;gap:3px;}
+  .color-family-key::before {flex:0 0 7px;width:7px;height:7px;}
+  .chromatic-grid {gap:4px;}
+  .chromatic-grid .instrument,
+  .chromatic-grid .instrument:hover {aspect-ratio:1;}
+  .chromatic-grid .instrument[aria-pressed=true],
+  .chromatic-grid .instrument[aria-pressed=true]:hover {aspect-ratio:0.73;}
+  .chromatic-grid .instrument strong {
+    font-size:9px;line-height:1.08;bottom:3px;
+  }
+  .performance-console .mode-explanation {margin:5px 0;font-size:11px;line-height:1.25;}
+  .performance-console>.hint {font-size:11px;margin:5px 0;}
+}

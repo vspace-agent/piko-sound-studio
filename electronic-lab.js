@@ -639,6 +639,9 @@
   async function startLive() {
     await startChannel(selected);
   }
+  // Keep the full timeline on desktop; fold it on phones to prioritize playing.
+  if(window.matchMedia("(max-width:650px)").matches)
+    document.getElementById("orchestraTimeline").open=false;
   const colorFamilies=window.PikoColorFamilies;
   if(!colorFamilies||synth.modes.some(mode=>!colorFamilies.forInstrument(mode.id)))
     throw Error("Klee visual groups must cover every sound instrument");
