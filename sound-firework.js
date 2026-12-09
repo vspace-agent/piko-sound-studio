@@ -39,10 +39,10 @@
     }
 
     function burst(profile,frame,energy,motion,character,space){
-      const scale=Math.min(width,height);
+      const scale=Math.min(width,height)*1.65;
       origin={
-        x:.5+(random()-.5)*.24,
-        y:.34+random()*.16
+        x:.5+(random()-.5)*.12,
+        y:.48+random()*.08
       };
       const count=Math.round(profile.count*(.65+.65*energy));
       const pitch=Math.max(1,frame.params.pitch||110);
@@ -81,13 +81,13 @@
           *(profile.form==="willow"?1.35:1);
         particles.push({
           x:origin.x*width,y:origin.y*height,
-          vx:Math.cos(angle)*velocity,
+          vx:Math.cos(angle)*velocity*Math.min(1.65,Math.max(1,width/height)),
           vy:Math.sin(angle)*velocity*vertical,
           gravity:scale*(profile.form==="willow"?.19:.115),
           drag:profile.form==="willow"?.72:.85,
           age:0,life,band,
           hue:((baseHue+(random()-.5)*(22+character*75))%360+360)%360,
-          size:.55+random()*1.05,
+          size:.85+random()*1.45,
           brightness:(.45+.55*energy)*(.65+.35*spectral),
           phase:random()*TAU,
           history:[],
@@ -157,7 +157,7 @@
 
       if(flash>.005&&!reduced.matches){
         const x=origin.x*width,y=origin.y*height;
-        const radius=Math.min(width,height)*.13;
+        const radius=Math.min(width,height)*.19;
         const glow=g.createRadialGradient(x,y,0,x,y,radius);
         glow.addColorStop(0,`rgba(255,244,208,${flash})`);
         glow.addColorStop(.15,`rgba(255,192,85,${flash*.38})`);
