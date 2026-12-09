@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=floating-touch-orchestra-v1">
+<link rel="stylesheet" href="electronic-lab.css?v=compact-studio-ui-v1">
 <script src="electronic-acoustic-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-repertoire-v33.js?v=integrated-v33" defer></script>
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
@@ -12,11 +12,12 @@
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
 <script src="electronic-performance.js?v=floating-touch-orchestra-v1" defer></script>
 <script src="electronic-klee-groups.js?v=color-only-painted-dots-v1" defer></script>
-<script src="electronic-lab.js?v=678506f07659" defer></script>
+<script src="electronic-lab.js?v=compact-studio-ui-v1" defer></script>
+<link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 <script>if(new URLSearchParams(location.search).has("design"))document.documentElement.classList.add("design-embedded-root");</script>
 <style>
 .design-embedded-root main{padding:8px;max-width:none}
-.design-embedded-root header,.design-embedded-root .piko-nav{display:none}
+.design-embedded-root header,.design-embedded-root .piko-navigation-menu{display:none}
 </style>
 </head>
 <body>
@@ -26,17 +27,20 @@
   <h1>Piko 🐦 Electronic<br><em>Sound Lab</em></h1>
 
 </header>
-<nav class="piko-nav" aria-label="Studio navigation">
-  <a href="index.html">Audio Edit</a>
-  <a href="visual-analyzer.html">Visual Analyzer</a>
-  <a href="electronic-sound-lab.html" aria-current="page">Electronic Sound Lab</a>
-  <a href="sound-design-lab.html">Sound Design Lab</a>
-  <a href="record-library.html" target="_blank" rel="noopener noreferrer">Record Library</a>
-</nav>
+<details class="piko-navigation-menu">
+  <summary aria-label="Open studio navigation" title="Studio pages">☰ <span>Studio</span></summary>
+  <nav class="piko-nav" aria-label="Studio navigation">
+    <a href="index.html">Audio Edit</a>
+    <a href="visual-analyzer.html">Visual Analyzer</a>
+    <a href="electronic-sound-lab.html" aria-current="page">Electronic Sound Lab</a>
+    <a href="sound-design-lab.html">Sound Design Lab</a>
+    <a href="record-library.html" target="_blank" rel="noopener noreferrer">Record Library</a>
+  </nav>
+</details>
 
 <section class="panel choose performance-console">
   <details class="orchestra-timeline" id="orchestraTimeline">
-    <summary>Recording &amp; experiment settings</summary>
+    <summary>Recording, MIDI &amp; experiment settings</summary>
     <div class="recording-preferences">
       <label><input id="autoPerformanceCapture" type="checkbox"> Capture live playing as performance JSON</label>
       <small>Records instrument starts, stops and controller changes in this browser. Download JSON or publish it explicitly after recording; nothing is automatically saved to cloud storage.</small>
@@ -71,71 +75,8 @@
       <p id="presetStatus" role="status" aria-live="polite">Ready to save or restore your experiment.</p>
     </div>
     </div>
-<div class="legacy-control-inputs" hidden aria-hidden="true">
-<section class="panel">
-  <div class="section-head"><div><div class="eyebrow">Internal control inputs</div><h2>Turn the sound</h2></div><button id="resetControls" class="secondary" type="button">Reset knobs</button></div>
-  <div class="control-grid">
-    <label class="control"><span class="control-head"><strong>Pitch</strong><output id="pitchValue">110 Hz</output></span><input id="pitch" type="range" min="55" max="440" step="1" value="110"><small>Fundamental frequency — low to high</small></label>
-    <label class="control"><span class="control-head"><strong>Character</strong><output id="characterValue">55%</output></span><input id="character" type="range" min="0" max="100" step="1" value="55"><small>Brightness, modulation, or texture</small></label>
-    <label class="control"><span class="control-head"><strong>Motion</strong><output id="motionValue">50%</output></span><input id="motion" type="range" min="0" max="100" step="1" value="50"><small>Pitch variation, movement, or attack</small></label>
-    <label class="control"><span class="control-head"><strong>Space</strong><output id="spaceValue">25%</output></span><input id="space" type="range" min="0" max="100" step="1" value="25"><small>Short echo and stereo ambience</small></label>
-    <label class="control"><span class="control-head"><strong>Tempo</strong><output id="tempoValue">108 BPM</output></span><input id="tempo" type="range" min="60" max="180" step="1" value="108"><small id="tempoHint">Speed of repeated notes or events</small></label>
-    <label class="control"><span class="control-head"><strong>Volume</strong><output id="volumeValue">100%</output></span><input id="volume" type="range" min="0" max="100" step="1" value="100"><small>Independent level of selected instrument</small></label>
-  </div>
-  <p class="hint">Each instrument retains its own settings when you select another sound. In LIVE mode, moving a control changes the sound during playback.</p>
-</section></div>
-    <p id="performanceStatus" role="status" aria-live="polite">Timeline ready. Double tap pads to play.</p>
-  </details>
-  <div class="performance-toolbar">
-    <div class="performance-status">
-      <span class="light" id="liveLight"></span>
-      <span id="liveStatus" role="status">Stopped</span>
-      <span id="recordStatus" role="status">Ready to record</span>
-    </div>
-    <div class="controller-select" role="group" aria-label="Active performance controller">
-      <button type="button" data-control="pitch" aria-pressed="false">Pitch</button>
-      <button type="button" data-control="character" aria-pressed="true">Character</button>
-      <button type="button" data-control="motion" aria-pressed="false">Motion</button>
-      <button type="button" data-control="space" aria-pressed="false">Space</button>
-      <button type="button" data-control="tempo" aria-pressed="false">Tempo</button>
-      <button type="button" data-control="volume" aria-pressed="false">Volume</button>
-      <button type="button" class="play stop-all-control" id="liveStart" aria-pressed="false">■ Stop All</button>
-    </div>
-    <div class="performance-readout">
-      <strong id="selectedName">Deep Sub</strong>
-      <output id="performanceValue">Character · 55%</output>
-      <button id="touchLaunch" type="button" aria-expanded="false" aria-controls="touchPanel">♫ Play this sound</button>
-    </div>
-  </div>
-  <div class="color-family-legend" id="colorFamilyLegend" role="group" aria-label="Instrument color families"></div>
-  <div class="instrument-grid chromatic-grid" id="instrumentGrid" role="group" aria-label="Thirty-six playable sound pads arranged in three synthesis families"></div>
-  <p class="mode-explanation" id="modeExplanation"></p>
-  <p class="hint">Select a sound pad. Drag upward to increase the active controller, downward to decrease it.</p>
-</section>
 
-<aside id="touchPanel" class="piko-touch-window" role="dialog" aria-label="Floating instrument playing surface" aria-modal="false" hidden>
-  <div class="piko-touch-header">
-    <strong id="touchTitle">Play this sound</strong>
-    <button id="touchClose" type="button" aria-label="Close floating instrument">×</button>
-  </div>
-  <div class="piko-touch-toolbar">
-    <label id="touchOctaveLabel">Octave <select id="touchOctave" aria-label="Playing octave">
-      <option value="-12">−1</option><option value="0" selected>0</option><option value="12">+1</option>
-    </select></label>
-    <button id="touchKeep" type="button">＋ Add to live Orchestra</button>
-  </div>
-  <p id="touchHint" class="piko-touch-hint"></p>
-  <div id="touchSurface" class="piko-touch-surface" aria-label="Play notes by tapping, holding, or gliding"></div>
-  <div class="piko-touch-footer">
-    <button id="touchPanic" type="button">Release notes</button>
-    <span id="touchStatus" role="status">Touch a note to hear it · Orchestra addition is optional.</span>
-  </div>
-</aside>
-
-
-
-
-<section class="panel midi-panel">
+    <section class="midi-panel">
   <div class="section-head">
     <div><div class="eyebrow">02 / MELODY SOURCE</div><h2>Play your own MIDI melody</h2></div>
     <div class="selected-indicator">Same notes · 11 different sounds</div>
@@ -159,6 +100,65 @@
   <p id="midiStatus" class="hint" role="status" aria-live="polite">No MIDI loaded. All thirty-six sound machines can play independently.</p>
   <p class="hint">With MIDI enabled, LIVE loops the chosen part. The pad gestures still control each instrument's electronic character.</p>
 </section>
+    <p id="performanceStatus" role="status" aria-live="polite">Timeline ready. Double tap pads to play.</p>
+  </details>
+  <div class="performance-toolbar">
+    <div class="performance-status">
+      <span class="light" id="liveLight"></span>
+      <span id="liveStatus" role="status">Stopped</span>
+      <span id="recordStatus" role="status">Ready to record</span>
+      <button type="button" class="play stop-all-control" id="liveStart" aria-pressed="false">■ Stop All</button>
+      <button id="touchLaunch" type="button" class="piko-editor-reopen" aria-expanded="false" aria-controls="touchPanel" aria-label="Open selected instrument editor">♫ Editor</button>
+    </div>
+    
+    
+  </div>
+  
+  <div class="instrument-grid chromatic-grid" id="instrumentGrid" role="group" aria-label="Thirty-six playable sound pads arranged in three synthesis families"></div>
+  <p class="mode-explanation" id="modeExplanation"></p>
+  <p class="hint">Tap a sound to select it. Double tap to open its floating player and sound controls.</p>
+</section>
+
+<aside id="touchPanel" class="piko-touch-window" role="dialog" aria-label="Instrument playing surface and sound editor" aria-modal="false" hidden>
+  <div class="piko-touch-header">
+    <strong id="touchTitle">Play this sound</strong>
+    <button id="touchClose" type="button" aria-label="Close floating instrument">×</button>
+  </div>
+  <div class="piko-editor-selection">
+    <strong id="selectedName">Deep Sub</strong>
+    <output id="performanceValue">Character · 55%</output>
+  </div>
+  <div class="piko-touch-toolbar">
+    <label id="touchOctaveLabel">Octave <select id="touchOctave" aria-label="Playing octave">
+      <option value="-12">−1</option><option value="0" selected>0</option><option value="12">+1</option>
+    </select></label>
+    <button id="touchKeep" type="button">＋ Add to live Orchestra</button>
+    <button id="touchStopAll" type="button" class="piko-editor-stop">■ Stop All</button>
+  </div>
+  <p id="touchHint" class="piko-touch-hint"></p>
+  <div id="touchSurface" class="piko-touch-surface" aria-label="Play notes by tapping, holding, or gliding"></div>
+<section class="piko-floating-controls" aria-label="Instrument sound controls">
+  <div class="section-head"><div><div class="eyebrow">INSTRUMENT EDITOR</div><h2>Shape this sound</h2></div><button id="resetControls" class="secondary" type="button">Reset knobs</button></div>
+  <div class="control-grid">
+    <label class="control"><span class="control-head"><strong>Pitch</strong><output id="pitchValue">110 Hz</output></span><input id="pitch" type="range" min="55" max="440" step="1" value="110"><small>Fundamental frequency — low to high</small></label>
+    <label class="control"><span class="control-head"><strong>Character</strong><output id="characterValue">55%</output></span><input id="character" type="range" min="0" max="100" step="1" value="55"><small>Brightness, modulation, or texture</small></label>
+    <label class="control"><span class="control-head"><strong>Motion</strong><output id="motionValue">50%</output></span><input id="motion" type="range" min="0" max="100" step="1" value="50"><small>Pitch variation, movement, or attack</small></label>
+    <label class="control"><span class="control-head"><strong>Space</strong><output id="spaceValue">25%</output></span><input id="space" type="range" min="0" max="100" step="1" value="25"><small>Short echo and stereo ambience</small></label>
+    <label class="control"><span class="control-head"><strong>Tempo</strong><output id="tempoValue">108 BPM</output></span><input id="tempo" type="range" min="60" max="180" step="1" value="108"><small id="tempoHint">Speed of repeated notes or events</small></label>
+    <label class="control"><span class="control-head"><strong>Volume</strong><output id="volumeValue">100%</output></span><input id="volume" type="range" min="0" max="100" step="1" value="100"><small>Independent level of selected instrument</small></label>
+  </div>
+  <p class="hint">Each instrument retains its own settings when you select another sound. In LIVE mode, moving a control changes the sound during playback.</p>
+</section>
+  <div class="piko-touch-footer">
+    <button id="touchPanic" type="button">Release notes</button>
+    <span id="touchStatus" role="status">Touch a note to hear it · Orchestra addition is optional.</span>
+  </div>
+</aside>
+
+
+
+
+
 
 
 

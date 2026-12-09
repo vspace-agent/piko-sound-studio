@@ -416,3 +416,193 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
   .piko-touch-surface[data-kind="keys"]{grid-template-columns:repeat(7,minmax(0,1fr))}
   .piko-touch-surface[data-kind="keys"] .piko-touch-pad{font-size:11px;min-height:68px}
 }
+
+
+/* Compact Studio V2: family backplates replace the three-key indicator row. */
+.color-family-legend,.controller-select{display:none!important}
+.chromatic-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:13px;
+}
+.piko-family-block {
+  display:block;
+  min-width:0;
+  padding:12px;
+  border-radius:15px;
+  border:1px solid color-mix(in srgb,var(--group-color) 60%,#77695b);
+  background:color-mix(in srgb,var(--group-color) 28%,#fff5e8);
+  box-shadow:inset 0 0 0 1px #fff9f07a;
+}
+.piko-family-grid {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:8px;
+}
+.piko-family-block[data-group="event"]{
+  background:linear-gradient(145deg,#f3d9b8,#e8ba81);
+}
+.piko-family-block[data-group="continuous"]{
+  background:linear-gradient(145deg,#f3d2d3,#dfa4a6);
+}
+.piko-family-block[data-group="acoustic"]{
+  background:linear-gradient(145deg,#d4e9e2,#9fcac3);
+}
+@media(max-width:650px){
+  .piko-family-block{padding:8px;border-radius:10px}
+  .piko-family-grid{gap:5px}
+}
+
+/* MIDI now lives inside the existing folded recording/settings section. */
+.orchestra-timeline .midi-panel{
+  margin:14px 0;
+  padding:14px;
+  background:#fff9ed;
+  border:1px solid #d5c7b2;
+  border-radius:12px;
+}
+.orchestra-timeline .midi-panel .section-head{margin-bottom:10px}
+.orchestra-timeline .midi-panel h2{font-size:clamp(17px,3vw,23px)}
+.orchestra-timeline .midi-panel .hint{margin-top:8px}
+
+/* Sticky console shows status, Stop All and just one editor access button. */
+.performance-toolbar{padding:9px 0}
+.performance-status{gap:8px;justify-content:space-between}
+.performance-status #recordStatus{margin-left:0}
+#touchLaunch.piko-editor-reopen{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  border:1px solid #769a82;
+  background:#e8f4e9;
+  color:#285039;
+  border-radius:11px;
+  padding:7px 12px;
+  font-weight:750;
+  white-space:nowrap;
+}
+#liveStart{min-height:42px}
+.performance-console>.hint{font-size:12px}
+
+/* Unified editor covers available viewport while allowing the Orchestra behind it.
+   Its Close button must remain above the fixed Studio navigation. */
+.piko-touch-window {
+  z-index:250;
+  top:max(10px,env(safe-area-inset-top));
+  right:max(10px,env(safe-area-inset-right));
+  bottom:max(10px,env(safe-area-inset-bottom));
+  left:max(10px,env(safe-area-inset-left));
+  box-sizing:border-box;
+  width:auto;
+  max-width:none;
+  max-height:none;
+  height:auto;
+  padding:clamp(12px,2vw,24px);
+  border-radius:17px;
+  display:flex;
+  flex-direction:column;
+  overflow:auto;
+}
+.piko-touch-window .piko-touch-header {
+  position:sticky;
+  top:0;
+  z-index:2;
+  padding:4px 0 10px;
+  background:#fffefa;
+}
+.piko-touch-window .piko-touch-header strong{font-size:clamp(20px,3vw,29px)}
+.piko-editor-selection{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.piko-editor-selection strong{font-size:14px}
+.piko-editor-selection output{font-size:12px;color:#496b53}
+.piko-touch-window .piko-touch-toolbar{justify-content:flex-start;gap:14px}
+.piko-touch-window #touchKeep{padding:9px 13px}
+.piko-touch-window .piko-touch-surface{
+  flex:1 0 auto;
+  min-height:clamp(170px,31dvh,370px);
+  margin:10px 0;
+}
+.piko-touch-window .piko-touch-surface[data-kind="xy"],
+.piko-touch-window .piko-touch-surface[data-kind="bow"]{
+  min-height:clamp(210px,36dvh,420px);
+}
+.piko-floating-controls{
+  padding:14px;
+  border:1px solid #d9e3d6;
+  border-radius:14px;
+  background:#f5f8f0;
+}
+.piko-floating-controls .section-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:11px;
+}
+.piko-floating-controls h2{font-size:clamp(18px,2.4vw,25px);margin:3px 0}
+.piko-floating-controls .control-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+}
+.piko-floating-controls .control{
+  display:block;
+  min-width:0;
+  min-height:0;
+  padding:11px;
+  background:#fffefa;
+}
+.piko-floating-controls .control input[type="range"]{width:100%;touch-action:pan-y}
+.piko-floating-controls .hint{font-size:11px;margin:9px 0 0}
+.piko-touch-footer{padding:10px 0 3px}
+@media(max-width:650px){
+  .piko-touch-window{
+    top:max(5px,env(safe-area-inset-top));
+    right:max(5px,env(safe-area-inset-right));
+    bottom:max(5px,env(safe-area-inset-bottom));
+    left:max(5px,env(safe-area-inset-left));
+    width:auto;
+    max-height:none;
+    padding:11px;
+    border-radius:12px;
+  }
+  .piko-touch-window .piko-touch-surface{
+    flex:0 0 auto;
+    min-height:clamp(170px,28dvh,250px);
+  }
+  .piko-floating-controls{padding:10px}
+  .piko-floating-controls .control-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+  }
+  .piko-floating-controls .control{padding:8px}
+  .piko-floating-controls .control-head{font-size:12px}
+  .piko-floating-controls .section-head{margin-bottom:6px}
+  .piko-floating-controls h2{font-size:18px}
+  .piko-touch-window .piko-touch-toolbar{gap:7px}
+  .performance-status{justify-content:flex-start}
+  #touchLaunch.piko-editor-reopen{padding:7px 9px}
+}
+
+/* Stop All stays reachable while the full-viewport editor is open. */
+.piko-touch-window .piko-editor-stop{
+  min-height:42px;
+  padding:9px 13px;
+  border:1px solid #ac7771;
+  border-radius:11px;
+  background:#fff0eb;
+  color:#873d36;
+  font-weight:750;
+}
+.piko-touch-window .piko-editor-stop:focus-visible{
+  outline:3px solid #873d36;
+  outline-offset:2px;
+}
+
+
+/* Sound pads select/open instruments; adjustment now belongs to the floating editor. */
+.chromatic-grid .instrument,
+.chromatic-grid .instrument:hover,
+.chromatic-grid .instrument[aria-pressed=true]{
+  cursor:pointer;
+}

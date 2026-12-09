@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="style.css?v=ed689445f05d">
 <script src="audio-id.js?v=f7db2010379c" defer></script>
 <script src="record-library.js?v=orchestra-v1" defer></script>
+<link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
 <main class="studio">
@@ -14,13 +15,16 @@
 <p class="eyebrow">MUSHROOM HOUSE · SOUND STUDIO</p>
 <h1>Piko 🐦 Record Library<span class="period">.</span></h1>
 <p>Explore your projects, listen to saved recordings and copy their audio IDs.</p>
-<nav class="piko-nav" aria-label="Studio navigation">
-<a href="index.html">Audio Edit</a>
-<a href="visual-analyzer.html">Visual Analyzer</a>
-<a href="electronic-sound-lab.html">Electronic Sound Lab</a>
-  <a href="sound-design-lab.html">Sound Design Lab</a>
-  <a href="record-library.html" aria-current="page">Record Library</a>
-</nav>
+<details class="piko-navigation-menu">
+  <summary aria-label="Open studio navigation" title="Studio pages">☰ <span>Studio</span></summary>
+  <nav class="piko-nav" aria-label="Studio navigation">
+    <a href="index.html">Audio Edit</a>
+    <a href="visual-analyzer.html">Visual Analyzer</a>
+    <a href="electronic-sound-lab.html">Electronic Sound Lab</a>
+    <a href="sound-design-lab.html">Sound Design Lab</a>
+    <a href="record-library.html" aria-current="page">Record Library</a>
+  </nav>
+</details>
 </header>
 <section class="panel">
 <div class="library-toolbar">

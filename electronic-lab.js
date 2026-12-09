@@ -289,6 +289,8 @@
       showTouchWindow(el("touchPanel").hidden);
     });
     el("touchClose").addEventListener("click",()=>showTouchWindow(false));
+    // Full-screen editing must preserve access to the existing Stop All transport.
+    el("touchStopAll").addEventListener("click",()=>el("liveStart").click());
     el("touchPanic").addEventListener("click",releaseTouchFingers);
     el("touchOctave").addEventListener("change",drawTouchSurface);
     el("touchKeep").addEventListener("click",()=>{
@@ -737,7 +739,7 @@
       const playing=Boolean(live?.channels.has(pad.dataset.mode));
       pad.dataset.playing=String(playing);
       pad.setAttribute("aria-label",synth.modes.find(x=>x.id===pad.dataset.mode).title+
-        (playing?", playing; double tap to stop":", stopped; double tap to play"));
+        (playing?", playing; double tap to open sound editor":", stopped; double tap to open sound editor"));
     }
   }
   function showLiveError(error) {
@@ -894,14 +896,18 @@
   const colorFamilies=window.PikoColorFamilies;
   if(!colorFamilies||synth.modes.some(mode=>!colorFamilies.forInstrument(mode.id)))
     throw Error("Klee visual groups must cover every sound instrument");
-  const legend=el("colorFamilyLegend");
+  const familyContainers=new Map();
   for(const family of colorFamilies.groups) {
-    const item=document.createElement("span");
-    item.className="color-family-key";
-    item.dataset.group=family.id;
-    item.style.setProperty("--family-color",family.color);
-    item.textContent=family.name;
-    legend.appendChild(item);
+    const group=document.createElement("section");
+    group.className="piko-family-block";
+    group.dataset.group=family.id;
+    group.setAttribute("aria-label",family.name);
+    group.style.setProperty("--group-color",family.color);
+    const inner=document.createElement("div");
+    inner.className="piko-family-grid";
+    group.appendChild(inner);
+    el("instrumentGrid").appendChild(group);
+    familyContainers.set(family.id,inner);
   }
   function selectPad(mode) {
     if(selected===mode.id) return;
@@ -935,13 +941,6 @@
     marker.setAttribute("aria-hidden","true");
     button.append(title,marker);
     let pointer=null,initialY=0,moved=false;
-    function moveValue(event) {
-      const rect=button.getBoundingClientRect();
-      const fraction=Math.max(0,Math.min(1,(rect.bottom-event.clientY)/rect.height));
-      const input=el(activeControl);
-      input.value=Math.round(Number(input.min)+fraction*(Number(input.max)-Number(input.min)));
-      input.dispatchEvent(new Event("input",{bubbles:true}));
-    }
     button.addEventListener("pointerdown",event=>{
       if(!event.isPrimary||event.button!==0||pointer!==null) return;
       event.preventDefault();
@@ -959,20 +958,20 @@
     button.addEventListener("pointermove",event=>{
       if(event.pointerId!==pointer) return;
       if(Math.abs(event.clientY-initialY)>7) moved=true;
-      if(moved) moveValue(event);
+
     });
     for(const type of ["pointerup","pointercancel","lostpointercapture"]) {
       button.addEventListener(type,event=>{
         if(event.pointerId!==pointer) return;
         if(type==="pointerup"){
           if(moved) {
-            moveValue(event);
             lastPadTap=null;
           } else {
             const now=performance.now();
             if(lastPadTap?.mode===mode.id&&now-lastPadTap.at<390){
               lastPadTap=null;
-              queueChannelToggle(mode.id);
+              selectPad(mode);
+              showTouchWindow(true);
             } else lastPadTap={mode:mode.id,at:now};
           }
         }
@@ -986,7 +985,7 @@
       if(event.key==="Enter"||event.key===" "){
         event.preventDefault();
         selectPad(mode);
-        queueChannelToggle(mode.id);
+        showTouchWindow(true);
         return;
       }
       if(!["ArrowUp","ArrowDown","Home","End"].includes(event.key)) return;
@@ -997,15 +996,7 @@
         Number(input.value)+(event.key==="ArrowUp"?1:-1)*Number(input.step);
       input.dispatchEvent(new Event("input",{bubbles:true}));
     });
-    el("instrumentGrid").appendChild(button);
-  }
-  for(const button of document.querySelectorAll("[data-control]")) {
-    button.addEventListener("click",()=>{
-      activeControl=button.dataset.control;
-      for(const other of document.querySelectorAll("[data-control]"))
-        other.setAttribute("aria-pressed",String(other===button));
-      updateLabels();
-    });
+    familyContainers.get(visual.family.id).appendChild(button);
   }
   for (const id of controlIds) {
     el(id).addEventListener("input",()=>{

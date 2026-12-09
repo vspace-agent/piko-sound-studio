@@ -1,0 +1,81 @@
+/* Piko studio-wide compact navigation; no dependency on page-specific JS. */
+.piko-navigation-menu {
+  position:fixed;
+  z-index:200;
+  top:max(12px,env(safe-area-inset-top));
+  right:max(12px,env(safe-area-inset-right));
+  width:max-content;
+  max-width:calc(100vw - 24px);
+  margin:0;
+  font-family:system-ui,-apple-system,sans-serif;
+}
+.piko-navigation-menu>summary {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  list-style:none;
+  cursor:pointer;
+  min-height:44px;
+  padding:8px 14px;
+  box-sizing:border-box;
+  background:#fffaf0;
+  color:#294e3a;
+  border:1px solid #90ab95;
+  border-radius:12px;
+  box-shadow:0 3px 14px #1e33222b;
+  font-size:15px;
+  font-weight:750;
+  user-select:none;
+}
+.piko-navigation-menu>summary::-webkit-details-marker{display:none}
+.piko-navigation-menu>summary::marker{content:""}
+.piko-navigation-menu[open]>summary{border-radius:12px 12px 0 0}
+.piko-navigation-menu .piko-nav,
+.piko-navigation-menu .piko-nav:not([hidden]) {
+  position:absolute;
+  right:0;
+  top:calc(100% - 1px);
+  z-index:201;
+  width:min(270px,calc(100vw - 24px));
+  max-height:calc(100dvh - 75px);
+  overflow:auto;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:5px;
+  box-sizing:border-box;
+  margin:0;
+  padding:9px;
+  border:1px solid #90ab95;
+  border-radius:12px 0 12px 12px;
+  background:#fffaf0;
+  box-shadow:0 12px 35px #1e332238;
+}
+.piko-navigation-menu .piko-nav a,
+.piko-navigation-menu .piko-nav a:visited {
+  display:block;
+  min-height:44px;
+  box-sizing:border-box;
+  padding:11px 12px;
+  border-radius:8px;
+  font-size:14px;
+  line-height:1.35;
+  text-decoration:none;
+  color:#294e3a;
+  background:transparent;
+  border:1px solid transparent;
+}
+.piko-navigation-menu .piko-nav a:hover,
+.piko-navigation-menu .piko-nav a:focus-visible{background:#e8f0e2}
+.piko-navigation-menu .piko-nav a[aria-current="page"]{
+  color:#fff;background:#496b53;border-color:#496b53;
+  font-weight:750;
+}
+.piko-navigation-menu>summary:focus-visible {
+  outline:3px solid #496b53;
+  outline-offset:3px;
+}
+@media(max-width:600px){
+  .piko-navigation-menu>summary{padding:8px 11px;font-size:14px}
+  .piko-navigation-menu>summary span{font-size:12px}
+}
