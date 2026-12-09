@@ -314,3 +314,65 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
 .chromatic-grid .instrument strong {
   text-shadow:0 1px 3px #201c1c,0 0 7px #201c1c;
 }
+
+
+/* Compact Orchestra controls: six readable controller buttons and Stop All. */
+.performance-console .controller-select {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:4px;
+}
+.performance-console .controller-select button {
+  min-width:0;
+  min-height:40px;
+  padding:7px 2px;
+  font-size:clamp(11px,1.9vw,15px);
+  font-weight:700;
+  letter-spacing:-.02em;
+}
+.performance-console .controller-select .stop-all-control {
+  background:#f7e7e2;
+  color:#743c35;
+  border:1px solid #cfa8a0;
+  font-size:clamp(10px,1.8vw,14px);
+}
+.performance-console .controller-select .stop-all-control:disabled {opacity:.55;}
+.orchestra-timeline .recording-preferences {
+  display:grid;
+  gap:5px;
+  margin:10px 0 15px;
+}
+.orchestra-timeline .recording-preferences label {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:14px;
+  font-weight:650;
+}
+.orchestra-timeline .recording-preferences input {width:17px;height:17px;flex:none;}
+.orchestra-timeline .recording-preferences small {
+  display:block;
+  margin:0 0 9px 25px;
+  font-size:11px;
+  line-height:1.4;
+  color:#615c55;
+}
+.orchestra-timeline .experiment-settings-folded {
+  border-top:1px solid #c4b8a2;
+  padding-top:10px;
+  margin-top:12px;
+}
+.orchestra-timeline h3 {font-size:14px;margin:12px 0 7px;}
+.legacy-control-inputs[hidden] {display:none!important;}
+@media(max-width:650px) {
+  .performance-console .controller-select {gap:3px;}
+  .performance-console .controller-select button {
+    min-height:38px;
+    padding:4px 1px;
+    font-size:clamp(10px,2.7vw,12px);
+    letter-spacing:-.035em;
+  }
+  .performance-console .controller-select .stop-all-control {
+    font-size:clamp(9px,2.45vw,11px);
+  }
+}

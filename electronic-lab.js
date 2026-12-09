@@ -489,15 +489,12 @@
     updateLabels();
   }
   function syncTransport() {
-    const stop=el("liveStart"),rec=el("recordStart");
+    const stop=el("liveStart");
     const count=live?.channels.size||0;
     const capturing=Boolean(recording&&!recording.stopped);
     stop.textContent="■ Stop All";
     stop.setAttribute("aria-label","Stop all playing instruments");
     stop.disabled=transportBusy||preparingRecording||!count;
-    rec.textContent=capturing?"■ Stop WAV":"● WAV";
-    rec.setAttribute("aria-pressed",String(capturing));
-    rec.disabled=transportBusy||preparingRecording||Boolean(recordStopPromise)||Boolean(recording?.stopped);
     el("liveLight").classList.toggle("on",count>0);
     const audioState=live?.ctx.state;
     el("liveStatus").textContent=count&&audioState!=="running"
@@ -590,6 +587,10 @@
   async function startChannel(mode) {
     if(live?.channels.has(mode)) return;
     const state=await ensureAudio();
+    // Begin automatic JSON capture before registering the first playing channel.
+    // Otherwise it appears in initialPlaying AND as a duplicate start event.
+    if(el("autoPerformanceCapture").checked&&!capturingPerformance&&!replay)
+      await beginPerformance();
     const session=connectSession(state.ctx,state.bus,mode);
     try { scheduleSession(session,state.ctx.currentTime+0.12); }
     catch(error) { synth.dispose(session);throw error; }
@@ -598,6 +599,10 @@
     if(recording) performanceModes.add(mode);
     captureEvent("start",mode);
     syncTransport();
+    if(el("autoAudioCapture").checked&&!recording&&!preparingRecording&&!recordStopPromise)
+      startRecording().catch(error=>{
+        el("recordStatus").textContent="Browser recording failed: "+error.message;
+      });
   }
   function stopChannel(mode) {
     const session=live?.channels.get(mode);
@@ -639,9 +644,7 @@
   async function startLive() {
     await startChannel(selected);
   }
-  // Keep the full timeline on desktop; fold it on phones to prioritize playing.
-  if(window.matchMedia("(max-width:650px)").matches)
-    document.getElementById("orchestraTimeline").open=false;
+  // Recording and experiment settings remain folded on all screen sizes.
   const colorFamilies=window.PikoColorFamilies;
   if(!colorFamilies||synth.modes.some(mode=>!colorFamilies.forInstrument(mode.id)))
     throw Error("Klee visual groups must cover every sound instrument");
@@ -882,8 +885,19 @@
     el("loadExperiment").value="";
     loadExperiment(file);
   });
-  el("recordStart").addEventListener("click",()=>{
-    toggleTransport(()=>recording?stopRecording():startRecording(),error=>{
+  el("autoPerformanceCapture").addEventListener("change",()=>{
+    if(el("autoPerformanceCapture").checked){
+      if(live?.channels.size&&!capturingPerformance&&!replay)
+        beginPerformance().catch(showLiveError);
+    }else if(capturingPerformance)finishPerformance();
+  });
+  el("autoAudioCapture").addEventListener("change",()=>{
+    if(el("autoAudioCapture").checked){
+      if(live?.channels.size&&!recording&&!preparingRecording)
+        startRecording().catch(error=>{
+          el("recordStatus").textContent="Browser recording failed: "+error.message;
+        });
+    }else if(recording)stopRecording().catch(error=>{
       el("recordStatus").textContent="Recording failed: "+error.message;
     });
   });
