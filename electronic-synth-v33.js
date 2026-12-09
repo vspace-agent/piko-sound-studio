@@ -1052,12 +1052,12 @@
       if(!shapedRelease)touchExpression(session);
       return;
     }
-    if(voice.oneShot&&!immediate) return;
     const now=session.ctx.currentTime;
-    const release=immediate?0.025:shapedRelease?envelope.settings.release:voice.release;
-    if(voice.output&&!shapedRelease){
+    const release=immediate?0.025:voice.release;
+    if(voice.output){
       voice.output.gain.cancelScheduledValues(now);
-      voice.output.gain.setTargetAtTime(0,now,release/4);
+      voice.output.gain.setValueAtTime(voice.output.gain.value,now);
+      voice.output.gain.setTargetAtTime(0,now,Math.max(0.008,release/5));
     }
     for(const source of voice.sources){
       try{source.stop(now+release+0.02);}catch(_){}
@@ -1077,13 +1077,13 @@
       touchOff(session,touch.voices.keys().next().value,true);
     const voice={x:clamp(x,0,1),y:clamp(y,0,1),pitch,
       sources:[],output:null,oneShot:touchPluck.has(mode),
-      release:mode==="cello"?0.42:touchSustain.has(mode)?0.22:0.08};
+      release:0.09+2.9*Math.pow(clamp(y,0,1),1.65)};
     touch.voices.set(id,voice);
     if(touch.voices.size===1)session.mix.envelope?.noteOn();
     if(session.continuous){touchExpression(session);return voice;}
     const at=ctx.currentTime+0.008;
     const sustained=touchSustain.has(mode);
-    const held=sustained?30:voice.oneShot?1.4:0.65;
+    const held=sustained?30:Math.max(0.35,voice.release+0.8);
     // Track native sources through a narrow context adapter, without
     // changing oscillator construction or the established instrument models.
     const tracked=new Proxy(ctx,{
@@ -1117,6 +1117,7 @@
     const voice=session?.touch?.voices.get(id);
     if(!voice) return;
     voice.x=clamp(x,0,1);voice.y=clamp(y,0,1);
+    voice.release=0.09+2.9*Math.pow(voice.y,1.65);
     if(session.continuous){touchExpression(session);return;}
     if(voice.oneShot) return;
     const cents=100*(pitch-voice.pitch);

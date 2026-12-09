@@ -240,24 +240,36 @@
     const notes=events.map(event=>({...event}));
     const last=notes.at(-1).time;
     const duration=Math.max(.35,last+.24);
+    const controlsAtCapture={...channelSettings.get(mode)};
     const loop={session,notes,duration,index:0,cycle:0,at:state.ctx.currentTime,
-      timer:null,active:new Set()};
+      timer:null,active:new Set(),controlsAtCapture};
+    function transformPitch(pitch){
+      const current=channelSettings.get(mode);
+      return Math.max(0,Math.min(127,pitch+
+        12*Math.log2(current.pitch/Math.max(1,controlsAtCapture.pitch))));
+    }
     melodyLoops.set(mode,loop);
     function tick(){
       if(melodyLoops.get(mode)!==loop||live!==state)return;
-      const elapsed=state.ctx.currentTime-loop.at;
+      // Preserve musical phase while tempo changes during playback.
+      const currentTempo=channelSettings.get(mode).tempo;
+      const speed=currentTempo/Math.max(1,controlsAtCapture.tempo);
+      const now=state.ctx.currentTime;
+      loop.phase=(loop.phase||0)+(now-(loop.lastTick??now))*speed;
+      loop.lastTick=now;
+      const elapsed=loop.phase;
       try{
         let steps=0;
         while(steps++<120){
           const event=loop.notes[loop.index];
           if(loop.cycle*duration+event.time>elapsed+.008)break;
           if(event.type==="note-on"){
-            synth.touchOn(session,event.voice,event.pitch,event.x,event.y);
+            synth.touchOn(session,event.voice,transformPitch(event.pitch),event.x,event.y);
             loop.active.add(event.voice);
             captureTouchEvent("note-on",mode,event.voice,event);
           }else if(event.type==="note-move"){
             if(loop.active.has(event.voice)){
-              synth.touchMove(session,event.voice,event.pitch,event.x,event.y);
+              synth.touchMove(session,event.voice,transformPitch(event.pitch),event.x,event.y);
               captureTouchEvent("note-move",mode,event.voice,event);
             }
           }else if(loop.active.has(event.voice)){
@@ -323,12 +335,12 @@
     const title=synth.modes.find(item=>item.id===mode).title;
     el("touchTitle").textContent=title+" · Play";
     el("touchHint").textContent={
-      xy:"Touch and glide · horizontal pitch, vertical character · multiple fingers blend.",
-      bow:"Hold and glide horizontally for pitch, vertically for expression.",
-      strings:"Tap or sweep across strings to pluck notes.",
-      keys:"Play chromatic notes and chords with multiple fingers.",
-      pads:"Tap pitched pads · slide to bend electronic notes.",
-      drums:"Tap kick, snare and hi-hat pads to build a rhythm."
+      xy:"Left/right = pitch · upper = short tail, lower = long tail · fingers blend.",
+      bow:"Left/right = pitch · upper = short release, lower = long resonance.",
+      strings:"Tap or sweep strings · higher touch = shorter, lower = longer ring.",
+      keys:"Play notes and chords · upper = short, lower = long overlapping tails.",
+      pads:"Tap and bend notes · vertical position controls vibration tail.",
+      drums:"Tap percussion · upper = short, lower = longer ringing tail."
     }[kind];
     if(kind==="xy"||kind==="bow"){
       const axis=document.createElement("span");
@@ -1129,6 +1141,7 @@
       host?.selection(selected,values());
       if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
       if(touchSession&&touchMode===selected)synth.change(touchSession,values());
+      if(melodyLoops.has(selected))synth.change(melodyLoops.get(selected).session,values());
     });
   }
   el("resetControls").addEventListener("click",()=>{
@@ -1141,7 +1154,8 @@
     updateLabels();
     host?.selection(selected,values());
     if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
-      if(touchSession&&touchMode===selected)synth.change(touchSession,values());
+    if(touchSession&&touchMode===selected)synth.change(touchSession,values());
+    if(melodyLoops.has(selected))synth.change(melodyLoops.get(selected).session,values());
   });
   async function toggleTransport(action,onError) {
     if(transportBusy||preparingRecording) return;
