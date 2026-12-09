@@ -376,3 +376,43 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
     font-size:clamp(9px,2.45vw,11px);
   }
 }
+
+
+/* Non-modal floating sound-play surface; main Orchestra remains interactive. */
+.performance-readout {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#touchLaunch {margin-left:auto;min-height:38px;border:1px solid #769a82;background:#e8f4e9;color:#285039;border-radius:12px;padding:7px 12px;font-weight:750}
+.piko-touch-window[hidden] {display:none!important}
+.piko-touch-window {
+  position:fixed;z-index:90;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));
+  width:min(440px,calc(100vw - 24px));max-height:min(680px,calc(100dvh - 24px));overflow:auto;
+  padding:13px;border:1px solid #94b5a1;border-radius:19px;background:#fffefa;
+  box-shadow:0 12px 50px #12281f54;overscroll-behavior:contain
+}
+.piko-touch-header,.piko-touch-toolbar,.piko-touch-footer {display:flex;align-items:center;justify-content:space-between;gap:9px}
+.piko-touch-header strong{font-size:18px}
+.piko-touch-header button{font-size:25px;line-height:1;min-width:40px;min-height:40px}
+.piko-touch-toolbar{margin:8px 0;flex-wrap:wrap}
+.piko-touch-toolbar select{min-height:38px;font-size:16px}
+#touchKeep{min-height:40px;border-radius:11px;background:#e1eee0;color:#31563a;border:1px solid #98b59a;font-weight:700}
+.piko-touch-hint{font-size:12px;margin:5px 0;color:#536d5b}
+.piko-touch-surface{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0;touch-action:none;user-select:none;-webkit-user-select:none}
+.piko-touch-pad{min-width:0;min-height:57px;border:1px solid #81998a;border-radius:10px;background:#294438;color:white;font-size:15px;font-weight:650;touch-action:none}
+.piko-touch-pad.pressed{background:#a5db99;color:#14271c}
+.piko-touch-surface[data-kind="drums"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.piko-touch-surface[data-kind="drums"] .piko-touch-pad{min-height:95px}
+.piko-touch-surface[data-kind="strings"]{grid-template-columns:1fr;gap:4px}
+.piko-touch-surface[data-kind="strings"] .piko-touch-pad{min-height:36px;background:linear-gradient(transparent 46%,#c2a678 48%,#c2a678 52%,transparent 55%),#294438}
+.piko-touch-surface[data-kind="strings"] .piko-touch-pad.pressed{background:#a5db99;color:#14271c}
+.piko-touch-surface[data-kind="keys"]{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.piko-touch-surface[data-kind="keys"] .piko-touch-pad{min-height:76px;background:#eee9db;color:#17241e}
+.piko-touch-surface[data-kind="keys"] .piko-touch-pad.sharp{background:#17241e;color:#fff}
+.piko-touch-surface[data-kind="keys"] .piko-touch-pad.pressed{background:#a5db99;color:#14271c}
+.piko-touch-surface[data-kind="xy"],.piko-touch-surface[data-kind="bow"]{min-height:190px;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(125deg,#d6e8df,#a1cabb 50%,#427b6b);border-radius:12px}
+.piko-touch-axis{pointer-events:none;color:#15372c;font-size:11px;margin:12px;font-weight:700;letter-spacing:.04em}
+#touchPanic{min-height:38px;flex:none}
+#touchStatus{font-size:11px;color:#516c5d;text-align:right}
+@media(max-width:520px){
+  .piko-touch-window{left:8px;right:8px;width:auto;bottom:max(8px,env(safe-area-inset-bottom));max-height:min(575px,calc(100dvh - 20px));padding:10px}
+  .piko-touch-surface[data-kind="keys"]{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .piko-touch-surface[data-kind="keys"] .piko-touch-pad{font-size:11px;min-height:68px}
+}

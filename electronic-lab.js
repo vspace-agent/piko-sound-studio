@@ -21,6 +21,13 @@
     timeline.event(record.data,clockOffset(),type,instrument,parameter,value);
     if(record.data.events.length>=timeline.MAX_EVENTS) finishPerformance();
   }
+  // Touch notes are additive performance events; existing V1 timelines remain valid.
+  function captureTouchEvent(type,mode,voice,point) {
+    if(!capturingPerformance)return;
+    const record=capturingPerformance;
+    timeline.event(record.data,clockOffset(),type,mode,voice,point);
+    if(record.data.events.length>=timeline.MAX_EVENTS)finishPerformance();
+  }
   function updatePerformanceUI() {
     el("performanceRecord").textContent=capturingPerformance?"■ Finish Performance":"● Record Performance";
     el("performanceRecord").setAttribute("aria-pressed",String(Boolean(capturingPerformance)));
@@ -70,6 +77,8 @@
     if(!current)return;
     replay=null;
     clearInterval(current.timer);
+    for(const session of current.touchSessions?.values()||[])synth.dispose(session);
+    current.touchSessions?.clear();
     await stopLive();
     el("performanceStatus").textContent="Performance replay stopped";
     updatePerformanceUI();
@@ -93,7 +102,8 @@
     updateModeControls();
     await ensureAudio();
     const state=live;
-    const current={at:state.ctx.currentTime,index:0,timer:null};
+    releaseTouchFingers();
+    const current={at:state.ctx.currentTime,index:0,timer:null,touchSessions:new Map()};
     replay=current;
     updatePerformanceUI();
     try {
@@ -116,6 +126,20 @@
             }
           }else if(event.type==="stop") {
             stopChannel(event.instrument);
+          }else if(event.type.startsWith("note-")){
+            let session=current.touchSessions.get(event.instrument);
+            if(event.type==="note-on"&&!session){
+              session=createTouchVoiceSession(state,event.instrument);
+              current.touchSessions.set(event.instrument,session);
+            }
+            if(session){
+              const voice=event.voice;
+              if(event.type==="note-on")
+                synth.touchOn(session,voice,event.pitch,event.x,event.y);
+              else if(event.type==="note-move")
+                synth.touchMove(session,voice,event.pitch,event.x,event.y);
+              else synth.touchOff(session,voice);
+            }
           }else{
             const params=channelSettings.get(event.instrument);
             params[event.parameter]=event.value;
@@ -136,6 +160,202 @@
     el("performanceStatus").textContent="▶ Replaying performance timeline";
   }
 
+  const touchFingers=new Map();
+  const touchStrings=new Set(["harp","guitar","guzheng","balalaika","kalimba"]);
+  const touchBowed=new Set(["violin","cello","erhu","bamboo"]);
+  const touchKeyboard=new Set(["piano","organ"]);
+  const touchRoots={sub:48,acid:48,rubber:48,cello:48,violin:60,erhu:60,bamboo:60,
+    guitar:52,balalaika:55,guzheng:55,harp:60,kalimba:60};
+  const touchNoteNames=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  let touchSession=null,touchMode=null;
+  function touchKind(mode){
+    return synth.isContinuous(mode)?"xy":mode==="drums"?"drums":
+      touchBowed.has(mode)?"bow":touchStrings.has(mode)?"strings":
+      touchKeyboard.has(mode)?"keys":"pads";
+  }
+  function touchBaseNote(mode){
+    return (touchRoots[mode]||60)+Number(el("touchOctave").value);
+  }
+  function releaseTouchFingers(){
+    for(const finger of touchFingers.values()){
+      if(finger.started&&touchSession?.touch){
+        synth.touchOff(touchSession,finger.voice);
+        captureTouchEvent("note-off",finger.mode,finger.voice);
+      }
+    }
+    touchFingers.clear();
+    if(touchSession?.touch)synth.touchAllOff(touchSession);
+    el("touchSurface").querySelectorAll(".pressed").forEach(node=>node.classList.remove("pressed"));
+  }
+  function disposeTouchSession(){
+    releaseTouchFingers();
+    if(touchSession){
+      synth.dispose(touchSession);
+      touchSession=null;
+      touchMode=null;
+    }
+  }
+  function createTouchVoiceSession(state,mode){
+    const session=synth.createTouchSession(state.ctx,mode,{...channelSettings.get(mode)});
+    session.mix.master.disconnect(state.ctx.destination);
+    session.mix.master.connect(state.bus);
+    return session;
+  }
+  function drawTouchSurface(){
+    const surface=el("touchSurface"),mode=selected,kind=touchKind(mode);
+    if(touchMode!==mode)disposeTouchSession();
+    else releaseTouchFingers();
+    surface.replaceChildren();
+    surface.dataset.kind=kind;
+    el("touchOctaveLabel").hidden=kind==="xy"||kind==="drums";
+    const title=synth.modes.find(item=>item.id===mode).title;
+    el("touchTitle").textContent=title+" · Play";
+    el("touchHint").textContent={
+      xy:"Touch and glide · horizontal pitch, vertical character · multiple fingers blend.",
+      bow:"Hold and glide horizontally for pitch, vertically for expression.",
+      strings:"Tap or sweep across strings to pluck notes.",
+      keys:"Play chromatic notes and chords with multiple fingers.",
+      pads:"Tap pitched pads · slide to bend electronic notes.",
+      drums:"Tap kick, snare and hi-hat pads to build a rhythm."
+    }[kind];
+    if(kind==="xy"||kind==="bow"){
+      const axis=document.createElement("span");
+      axis.className="piko-touch-axis";
+      axis.textContent=kind==="xy"?"LOW ← PITCH → HIGH":"LOW ← NOTE → HIGH";
+      surface.append(axis);
+    }else{
+      const notes=kind==="drums"?[36,60,72]:
+        (kind==="keys"?Array.from({length:13},(_,i)=>i):
+        kind==="strings"?[0,2,4,7,9,12,14,16,19,21,24]:
+        [0,2,3,5,7,9,10,12,14,15,17,19]).map(n=>n+touchBaseNote(mode));
+      notes.forEach((note,i)=>{
+        const pad=document.createElement("button");
+        pad.type="button";pad.dataset.note=String(note);pad.className="piko-touch-pad";
+        pad.textContent=kind==="drums"?["Kick","Snare","Hi-hat"][i]:
+          touchNoteNames[note%12]+(Math.floor(note/12)-1);
+        if(kind==="keys"&&[1,3,6,8,10].includes(note%12))
+          pad.classList.add("sharp");
+        surface.append(pad);
+      });
+    }
+    updateTouchKeep();
+  }
+  function touchPoint(event,kind){
+    const surface=el("touchSurface"),r=surface.getBoundingClientRect();
+    const x=Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(1,r.width)));
+    const y=Math.max(0,Math.min(1,(event.clientY-r.top)/Math.max(1,r.height)));
+    const candidate=document.elementFromPoint(event.clientX,event.clientY)?.closest("[data-note]");
+    const pad=candidate&&surface.contains(candidate)?candidate:null;
+    return {x,y,pad,pitch:pad?Number(pad.dataset.note):touchBaseNote(selected)+24*x};
+  }
+  function updateTouchKeep(){
+    const kept=Boolean(live?.channels.has(selected));
+    el("touchKeep").textContent=kept?"✓ Playing in Orchestra":"＋ Add to live Orchestra";
+    el("touchKeep").setAttribute("aria-pressed",String(kept));
+  }
+  function showTouchWindow(open){
+    if(!open)disposeTouchSession();
+    el("touchPanel").hidden=!open;
+    el("touchLaunch").setAttribute("aria-expanded",String(open));
+    if(open)drawTouchSurface();
+  }
+  async function beginTouchSound(mode){
+    const state=await ensureAudio();
+    if(el("autoPerformanceCapture").checked&&!capturingPerformance&&!replay)
+      await beginPerformance();
+    // Do not clear the newly registered finger when creating the first session.
+    // Disposal is only necessary when replacing an existing instrument session.
+    if(touchSession&&touchMode!==mode)disposeTouchSession();
+    if(!touchSession){
+      touchSession=createTouchVoiceSession(state,mode);
+      touchMode=mode;
+    }
+    return touchSession;
+  }
+  function installTouchWindow(){
+    const surface=el("touchSurface");
+    el("touchLaunch").addEventListener("click",()=>{
+      showTouchWindow(el("touchPanel").hidden);
+    });
+    el("touchClose").addEventListener("click",()=>showTouchWindow(false));
+    el("touchPanic").addEventListener("click",releaseTouchFingers);
+    el("touchOctave").addEventListener("change",drawTouchSurface);
+    el("touchKeep").addEventListener("click",()=>{
+      if(replay||transportBusy)return;
+      selectPad(synth.modes.find(mode=>mode.id===selected));
+      if(!live?.channels.has(selected))queueChannelToggle(selected);
+      else stopChannel(selected);
+    });
+    surface.addEventListener("pointerdown",async event=>{
+      if(el("touchPanel").hidden||event.button>0||touchFingers.size>=10||replay)return;
+      const mode=selected,kind=touchKind(mode),point=touchPoint(event,kind);
+      if(!point.pad&&kind!=="xy"&&kind!=="bow")return;
+      event.preventDefault();
+      const allocated=new Set([...touchFingers.values()].map(f=>f.voice));
+      let voice=0;while(allocated.has(voice))voice++;
+      const finger={...point,kind,mode,voice,started:false};
+      touchFingers.set(event.pointerId,finger);
+      surface.setPointerCapture(event.pointerId);
+      point.pad?.classList.add("pressed");
+      // Create or unlock the AudioContext during the trusted pointer gesture.
+      if(!live)ensureAudio().catch(showLiveError);
+      else gestureUnlockAudio();
+      try{
+        const session=await beginTouchSound(mode);
+        if(touchFingers.get(event.pointerId)!==finger||selected!==mode)return;
+        synth.touchOn(session,voice,point.pitch,point.x,point.y);
+        finger.started=true;
+        captureTouchEvent("note-on",mode,voice,point);
+        el("touchStatus").textContent="Playing "+synth.modes.find(item=>item.id===mode).title;
+        if(el("autoAudioCapture").checked&&!recording&&!preparingRecording&&!recordStopPromise)
+          startRecording().catch(error=>{
+            el("recordStatus").textContent="Browser recording failed: "+error.message;
+          });
+      }catch(error){releaseTouchFingers();showLiveError(error);}
+    });
+    surface.addEventListener("pointermove",event=>{
+      const finger=touchFingers.get(event.pointerId);
+      if(!finger)return;
+      const point=touchPoint(event,finger.kind);
+      if(finger.kind==="strings"||finger.kind==="keys"||finger.kind==="drums"){
+        if(!point.pad||point.pad===finger.pad)return;
+        finger.pad?.classList.remove("pressed");
+        point.pad.classList.add("pressed");
+        Object.assign(finger,point);
+        if(finger.started&&touchSession?.touch){
+          synth.touchOn(touchSession,finger.voice,point.pitch,point.x,point.y);
+          captureTouchEvent("note-on",finger.mode,finger.voice,point);
+        }
+      }else{
+        const pitch=finger.kind==="pads"?finger.pitch+(point.x-finger.x)*12:point.pitch;
+        if(finger.started&&touchSession?.touch){
+          synth.touchMove(touchSession,finger.voice,pitch,point.x,point.y);
+          // Bound drag-event density to avoid exhausting a performance timeline.
+          const now=performance.now();
+          if(!finger.lastMove||now-finger.lastMove>=55){
+            captureTouchEvent("note-move",finger.mode,finger.voice,{...point,pitch});
+            finger.lastMove=now;
+          }
+        }
+      }
+    });
+    const finish=event=>{
+      const finger=touchFingers.get(event.pointerId);
+      if(!finger)return;
+      touchFingers.delete(event.pointerId);
+      finger.pad?.classList.remove("pressed");
+      if(finger.started&&touchSession?.touch){
+        synth.touchOff(touchSession,finger.voice);
+        captureTouchEvent("note-off",finger.mode,finger.voice);
+      }
+    };
+    for(const event of ["pointerup","pointercancel","lostpointercapture"])
+      surface.addEventListener(event,finish);
+    window.addEventListener("blur",releaseTouchFingers);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden)releaseTouchFingers();
+    });
+  }
   let selected = synth.modes[0].id;
   let live = null;
   let timer = null;
@@ -278,7 +498,7 @@
     preparingRecording=true;
     syncTransport();
     try {
-    if(!live?.channels.size) await startLive();
+    if(!live?.channels.size&&!touchSession) await startLive();
     if(!live) throw new Error("Live sound could not start");
     if(!live.ctx.audioWorklet) throw new Error("AudioWorklet unavailable in this browser");
     const {ctx,bus}=live;
@@ -494,12 +714,13 @@
     const capturing=Boolean(recording&&!recording.stopped);
     stop.textContent="■ Stop All";
     stop.setAttribute("aria-label","Stop all playing instruments");
-    stop.disabled=transportBusy||preparingRecording||!count;
+    stop.disabled=transportBusy||preparingRecording||(!count&&!touchSession);
     el("liveLight").classList.toggle("on",count>0);
     const audioState=live?.ctx.state;
     el("liveStatus").textContent=count&&audioState!=="running"
       ?count+" sound"+(count===1?"":"s")+" selected · audio "+audioState+" · tap a pad to resume"
       :count?count+" sound"+(count===1?"":"s")+" playing":"Stopped";
+    updateTouchKeep();
     for(const pad of document.querySelectorAll(".instrument")){
       const playing=Boolean(live?.channels.has(pad.dataset.mode));
       pad.dataset.playing=String(playing);
@@ -626,6 +847,9 @@
       replay=null;
       updatePerformanceUI();
     }
+    // Release active touch notes while JSON capture is still running.
+    // The resulting note-off events must precede timeline completion.
+    disposeTouchSession();
     if(capturingPerformance)finishPerformance();
     try {
       if(recording||recordStopPromise) await stopRecording();
@@ -659,8 +883,10 @@
   }
   function selectPad(mode) {
     if(selected===mode.id) return;
+    disposeTouchSession();
     selected=mode.id;
     showMode();
+    if(!el("touchPanel").hidden)drawTouchSurface();
   }
   for(const [index,mode] of synth.modes.entries()) {
     const button=document.createElement("button");
@@ -767,6 +993,7 @@
         captureEvent("change",selected,id,channelSettings.get(selected)[id]);
       updateLabels();
       if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
+      if(touchSession&&touchMode===selected)synth.change(touchSession,values());
     });
   }
   el("resetControls").addEventListener("click",()=>{
@@ -778,6 +1005,7 @@
         captureEvent("change",selected,id,channelSettings.get(selected)[id]);
     updateLabels();
     if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
+      if(touchSession&&touchMode===selected)synth.change(touchSession,values());
   });
   async function toggleTransport(action,onError) {
     if(transportBusy||preparingRecording) return;
@@ -918,10 +1146,13 @@
   });
   window.addEventListener("pagehide",()=>{
     if(replay)clearInterval(replay.timer);
+    disposeTouchSession();
+    for(const session of replay?.touchSessions?.values()||[])synth.dispose(session);
     if (timer!==null) clearInterval(timer);
     if (live) {for(const session of live.channels.values()) synth.mute(session);live.ctx.close().catch(()=>{});live=null;}
     if (wavURL) URL.revokeObjectURL(wavURL);
   });
+  installTouchWindow();
   restoreSelectedControls();
   updateLabels();
   showMode();

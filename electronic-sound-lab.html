@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=recording-settings-ui-v1">
+<link rel="stylesheet" href="electronic-lab.css?v=floating-touch-orchestra-v1">
 <script src="electronic-acoustic-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-repertoire-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-synth-v33.js?v=5b490732f71f" defer></script>
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
-<script src="electronic-performance.js?v=integrated-v33" defer></script>
+<script src="electronic-performance.js?v=floating-touch-orchestra-v1" defer></script>
 <script src="electronic-klee-groups.js?v=color-only-painted-dots-v1" defer></script>
-<script src="electronic-lab.js?v=recording-settings-ui-v1" defer></script>
+<script src="electronic-lab.js?v=floating-touch-orchestra-v1" defer></script>
 </head>
 <body>
 <main>
@@ -98,6 +98,7 @@
     <div class="performance-readout">
       <strong id="selectedName">Deep Sub</strong>
       <output id="performanceValue">Character · 55%</output>
+      <button id="touchLaunch" type="button" aria-expanded="false" aria-controls="touchPanel">♫ Play this sound</button>
     </div>
   </div>
   <div class="color-family-legend" id="colorFamilyLegend" role="group" aria-label="Instrument color families"></div>
@@ -105,6 +106,25 @@
   <p class="mode-explanation" id="modeExplanation"></p>
   <p class="hint">Select a sound pad. Drag upward to increase the active controller, downward to decrease it.</p>
 </section>
+
+<aside id="touchPanel" class="piko-touch-window" role="dialog" aria-label="Floating instrument playing surface" aria-modal="false" hidden>
+  <div class="piko-touch-header">
+    <strong id="touchTitle">Play this sound</strong>
+    <button id="touchClose" type="button" aria-label="Close floating instrument">×</button>
+  </div>
+  <div class="piko-touch-toolbar">
+    <label id="touchOctaveLabel">Octave <select id="touchOctave" aria-label="Playing octave">
+      <option value="-12">−1</option><option value="0" selected>0</option><option value="12">+1</option>
+    </select></label>
+    <button id="touchKeep" type="button">＋ Add to live Orchestra</button>
+  </div>
+  <p id="touchHint" class="piko-touch-hint"></p>
+  <div id="touchSurface" class="piko-touch-surface" aria-label="Play notes by tapping, holding, or gliding"></div>
+  <div class="piko-touch-footer">
+    <button id="touchPanic" type="button">Release notes</button>
+    <span id="touchStatus" role="status">Touch a note to hear it · Orchestra addition is optional.</span>
+  </div>
+</aside>
 
 
 

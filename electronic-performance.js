@@ -46,9 +46,21 @@
     const events=input.events.map(event=>{
       if(!event||typeof event!=="object"||!Number.isFinite(event.time)||
          event.time<0||event.time>input.duration+0.001||event.time<previous||
-         !MODES.has(event.instrument)||!["start","stop","change"].includes(event.type))
+         !MODES.has(event.instrument)||!["start","stop","change","note-on","note-move","note-off"].includes(event.type))
         throw Error("Invalid performance event order or instrument");
       previous=event.time;
+      if(event.type.startsWith("note-")) {
+        if(!Number.isInteger(event.voice)||event.voice<0||event.voice>9)
+          throw Error("Invalid touch voice identifier");
+        if(event.type==="note-off")return {time:event.time,type:event.type,
+          instrument:event.instrument,voice:event.voice};
+        if(!Number.isFinite(event.pitch)||event.pitch<0||event.pitch>127||
+           !Number.isFinite(event.x)||event.x<0||event.x>1||
+           !Number.isFinite(event.y)||event.y<0||event.y>1)
+          throw Error("Invalid touch note");
+        return {time:event.time,type:event.type,instrument:event.instrument,
+          voice:event.voice,pitch:event.pitch,x:event.x,y:event.y};
+      }
       if(event.type==="change") {
         const [min,max]=LIMITS[event.parameter]||[];
         if(!Number.isFinite(event.value)||event.value<min||event.value>max)
@@ -98,6 +110,12 @@
   function event(performance,time,type,instrument,parameter,value) {
     if(!performance||performance.events.length>=MAX_EVENTS)throw Error("Performance event limit reached");
     const item={time:Math.min(MAX_SECONDS,Math.max(0,time)),type,instrument};
+    if(type.startsWith("note-")){
+      item.voice=parameter;
+      if(type!=="note-off"){
+        item.pitch=value.pitch;item.x=value.x;item.y=value.y;
+      }
+    }
     if(type==="change"){item.parameter=parameter;item.value=value;}
     performance.events.push(item);
     performance.duration=item.time;
