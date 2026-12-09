@@ -89,13 +89,7 @@
     }
   }
 
-  for(const mode of engine.modes){
-    const option=document.createElement("option");
-    option.value=mode.id;
-    option.textContent=mode.name||mode.label||mode.title||mode.id;
-    $("instrument").append(option);
-  }
-  $("instrument").value="organ";
+  const instrument="organ";
 
   function status(text){$("status").textContent=text;}
 
@@ -141,7 +135,6 @@
     }
   }
 
-  buildControls("sourceControls",sourceSpecs,source,false);
   buildControls("envelopeControls",envelopeSpecs,shape,true);
 
   function syncControls(){
@@ -211,7 +204,7 @@
       finishMeasurement(true);
       for(const previous of [...voices])destroy(previous);
       const session=engine.createSession(
-        ctx,$("instrument").value,source,{envelope:shape,singleSound:$("playbackMode").value==="single"}
+        ctx,instrument,source,{envelope:shape,singleSound:$("playbackMode").value==="single"}
       );
       session.mix.master.disconnect();
       session.mix.master.connect(bus);
@@ -312,24 +305,23 @@
 
   $("stop").addEventListener("click",stopAll);
 
-  $("playbackMode").addEventListener("change",()=>{
+  $("playbackMode").addEventListener("click",()=>{
+    const button=$("playbackMode");
+    const single=button.value!=="single";
+    button.value=single?"single":"melody";
+    button.textContent=single?"Single Sound":"Group Sound";
+    button.setAttribute("aria-label",single
+      ?"Playback mode: Single Sound. Switch to Group Sound"
+      :"Playback mode: Group Sound. Switch to Single Sound");
     stopAll();
     measurement=null;
     $("measuredDuration").textContent="Not measured";
     drawEnvelope();
     status($("playbackMode").value==="single"
       ?"Single Sound · one attack per audition."
-      :"Melody Group · automatic note sequence.");
+      :"Group Sound · automatic note sequence.");
   });
 
-  $("instrument").addEventListener("change",()=>{
-    const resume=latched;
-    stopAll();
-    measurement=null;
-    $("measuredDuration").textContent="Not measured";
-    drawEnvelope();
-    if(resume){latched=true;updateGate();}
-  });
 
   window.addEventListener("pagehide",()=>{
     stopAll();
@@ -515,7 +507,7 @@
     }
 
     const visualVoice=active||[...voices].at(-1)||null;
-    const visualMode=visualVoice?.session.mode||$("instrument").value;
+    const visualMode=visualVoice?.session.mode||instrument;
     const speciesName=firework.render({
       mode:visualMode,
       params:visualVoice?.session.params||source,
@@ -533,96 +525,6 @@
 
     requestAnimationFrame(animate);
   }
-
-  function preset(){
-    return {
-      format:"piko-sound-design",
-      version:1,
-      name:$("soundName").value.trim()||"Untitled sound",
-      instrument:$("instrument").value,
-      playbackMode:$("playbackMode").value,
-      synthesis:{...source},
-      envelope:{...shape}
-    };
-  }
-
-  function validatePreset(raw){
-    if(!raw||raw.format!=="piko-sound-design"||raw.version!==1){
-      throw new Error("Unsupported sound preset.");
-    }
-    if(!engine.modes.some(mode=>mode.id===raw.instrument)){
-      throw new Error("Unknown sound source.");
-    }
-    if(typeof raw.name!=="string"||raw.name.length>80){
-      throw new Error("Invalid sound name.");
-    }
-    function validateFields(object,specs){
-      if(!object||typeof object!=="object")throw new Error("Missing controls.");
-      const result={};
-      for(const [key,,min,max] of specs){
-        const value=object[key];
-        if(typeof value!=="number"||!Number.isFinite(value)||value<min||value>max){
-          throw new Error("Invalid control: "+key);
-        }
-        result[key]=value;
-      }
-      return result;
-    }
-    return {
-      name:raw.name,
-      instrument:raw.instrument,
-      playbackMode:raw.playbackMode==="melody"?"melody":"single",
-      synthesis:validateFields(raw.synthesis,sourceSpecs),
-      envelope:validateFields(raw.envelope,envelopeSpecs)
-    };
-  }
-
-  $("save").addEventListener("click",()=>{
-    const data=preset();
-    const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement("a");
-    link.href=url;
-    link.download=(data.name.replace(/[^a-zA-Z0-9_-]+/g,"-")||"sound")+".piko-sound.json";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-    status("Sound preset exported.");
-  });
-
-  $("load").addEventListener("click",()=>$("presetFile").click());
-
-  $("presetFile").addEventListener("change",async()=>{
-    const file=$("presetFile").files[0];
-    $("presetFile").value="";
-    if(!file)return;
-    try{
-      if(file.size>65536)throw new Error("Sound preset is too large.");
-      const data=validatePreset(JSON.parse(await file.text()));
-      stopAll();
-      source=data.synthesis;
-      shape=data.envelope;
-      measurement=null;
-      $("measuredDuration").textContent="Not measured";
-      $("instrument").value=data.instrument;
-      $("playbackMode").value=data.playbackMode;
-      $("soundName").value=data.name;
-      syncControls();
-      status("Sound preset imported.");
-    }catch(error){status(error.message);}
-  });
-
-  $("reset").addEventListener("click",()=>{
-    stopAll();
-    source={...sourceDefaults};
-    shape={...envelopes.defaults};
-    measurement=null;
-    $("measuredDuration").textContent="Not measured";
-    $("soundName").value="Untitled sound";
-    syncControls();
-    status("Controls reset.");
-  });
 
   window.addEventListener("resize",drawEnvelope);
   syncControls();

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=099538d02610">
+<link rel="stylesheet" href="sound-design-lab.css?v=dc42d329b898">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-synth.js?v=ec0594915d3a" defer></script>
 <script src="sound-firework.js?v=5559d27d86f7" defer></script>
-<script src="sound-design-lab.js?v=b821d894ec8b" defer></script>
+<script src="sound-design-lab.js?v=144e2cd96e95" defer></script>
 </head>
 <body>
 <nav class="piko-nav" aria-label="Studio navigation">
@@ -53,11 +53,7 @@
         <div id="envelopeControls" class="envelope-controls"></div>
       </div>
       <div class="performance-row">
-      <label class="sr-only" for="playbackMode">Playback mode</label>
-      <select id="playbackMode">
-        <option value="single" selected>Single Sound</option>
-        <option value="melody">Melody Group</option>
-      </select>
+      <button id="playbackMode" type="button" value="single" aria-label="Playback mode: Single Sound. Switch to Group Sound">Single Sound</button>
       <div class="transport">
         <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
         <button id="latch" aria-pressed="false">Latch</button>
@@ -67,32 +63,6 @@
       <p id="status" role="status">Ready to audition.</p>
     </div>
   </section>
-
-  <div class="design-controls">
-    <details class="panel source-panel" id="sourcePanel">
-      <summary>Sound source <span>Instrument · 6 controls</span></summary>
-      <div class="fold-content">
-        <label for="instrument">Sound source</label>
-        <select id="instrument"></select>
-        <div id="sourceControls" class="source-controls"></div>
-      </div>
-    </details>
-
-
-    <details class="panel preset-panel" id="presetPanel">
-      <summary>Sound preset <span>Save · Load</span></summary>
-      <div class="fold-content">
-        <label for="soundName">Name your sound</label>
-        <input id="soundName" maxlength="80" value="Untitled sound">
-        <div class="transport">
-          <button id="save">Export sound</button>
-          <button id="load">Import sound</button>
-          <button id="reset">Reset</button>
-        </div>
-        <input id="presetFile" type="file" accept=".json,application/json" hidden>
-      </div>
-    </details>
-  </div>
 </main>
 </body>
 </html>

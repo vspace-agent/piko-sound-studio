@@ -375,3 +375,14 @@ select,input:not([type=range]):not([type=file]) {
     height:clamp(200px,calc(100dvh - 400px),650px);
   }
 }
+
+/* Direct playback mode switch */
+.performance-row #playbackMode {
+  flex:0 1 32%;
+  min-width:0;
+  white-space:nowrap;
+}
+.performance-row #playbackMode[value="melody"] {
+  border-color:var(--accent);
+  color:var(--accent);
+}
