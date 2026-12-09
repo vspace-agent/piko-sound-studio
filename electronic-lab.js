@@ -14,10 +14,12 @@
     const end=session.mix.envelope.noteOff();
     releasing.add({session,end,tail:end+Math.max(.08,synth.spaceTail(session.params.space))+.15});
   }
-  const controlIds = ["pitch","character","motion","space","tempo","volume"];
-  const defaults = {pitch:110,character:55,motion:50,space:25,tempo:108,volume:100};
+  const controlIds = ["pitch","character","motion","space","tempo","volume","speed"];
+  const defaults = {pitch:110,character:55,motion:50,space:25,tempo:108,volume:100,speed:100};
   const channelSettings=new Map(synth.modes.map(mode=>[mode.id,{...defaults}]));
-  let lastPadTap=null;
+  const PAD_DOUBLE_MS=330;
+  let pendingPadTap=null;
+  let mainInput=null,mainValue=null,mainTitle=null;
   let channelOperation=Promise.resolve();
   const timeline=window.PikoPerformance;
   if(!timeline)throw Error("Performance recorder unavailable");
@@ -258,7 +260,8 @@
       if(melodyLoops.get(mode)!==loop||live!==state)return;
       // Preserve musical phase while tempo changes during playback.
       const currentTempo=channelSettings.get(mode).tempo;
-      const speed=currentTempo/Math.max(1,controlsAtCapture.tempo);
+      const speed=currentTempo/Math.max(1,controlsAtCapture.tempo)*
+        channelSettings.get(mode).speed/Math.max(1,controlsAtCapture.speed);
       const now=state.ctx.currentTime;
       loop.phase=(loop.phase||0)+(now-(loop.lastTick??now))*speed;
       loop.lastTick=now;
@@ -554,7 +557,7 @@
     const snapshot={
       kind:PRESET_KIND,version:1,
       instrument:selected,
-      controls:Object.fromEntries(["pitch","character","motion","space","tempo"].map(id=>[id,values()[id]])),
+      controls:Object.fromEntries(controlIds.map(id=>[id,values()[id]])),
       melody:{
         useMidi:Boolean(midiData&&el("useMidi").checked),
         filename:midiImportedFile||null,
@@ -848,6 +851,14 @@
     for(const pad of document.querySelectorAll(".instrument")) {
       pad.style.setProperty("--pad-value",fraction*100+"%");
     }
+    if(mainInput?.isConnected){
+      mainInput.value=el(activeControl).value;
+      mainValue.value=el(activeControl+"Value").value;
+      mainTitle.textContent=activeControl==="pitch"&&stringInstrument?"Tuning":
+        activeControl[0].toUpperCase()+activeControl.slice(1);
+      const pitchTab=document.querySelector('.piko-main-control-tabs [data-control="pitch"]');
+      if(pitchTab)pitchTab.textContent=stringInstrument?"Tuning":"Pitch";
+    }
   }
   function updateModeControls() {
     const continuous=synth.isContinuous(selected);
@@ -866,6 +877,7 @@
     }
     const mode=synth.modes.find(x=>x.id===selected);
     el("selectedName").textContent=mode.title;
+    el("mainControlTitle").textContent="Overall sound controls · "+mode.title;
     updateModeControls();
     el("modeExplanation").textContent=(mode.family==="continuous"
       ? "Continuous synthesis · free-running sound. "
@@ -892,7 +904,13 @@
       const playing=Boolean(live?.channels.has(pad.dataset.mode)||melodyLoops.has(pad.dataset.mode));
       pad.dataset.playing=String(playing);
       pad.setAttribute("aria-label",synth.modes.find(x=>x.id===pad.dataset.mode).title+
-        (playing?", playing; double tap to open sound editor":", stopped; double tap to open sound editor"));
+        (playing?", playing; tap for overall controls, double tap to stop":
+          ", stopped; tap to play, double tap to open player"));
+      if(pad.dataset.mode===selected){
+        el("mainSoundControls").dataset.inactive=String(!playing);
+        el("mainControlStatus").textContent=playing?"Playing · adjust overall sound":
+          "Stopped · controls ready for next playback";
+      }
     }
   }
   function showLiveError(error) {
@@ -1020,6 +1038,27 @@
       else await startChannel(mode);
     }).catch(showLiveError);
   }
+  function queueChannelStart(mode){
+    channelOperation=channelOperation.catch(()=>{}).then(async()=>{
+      if(!transportBusy&&!preparingRecording&&!replay)await startChannel(mode);
+    }).catch(showLiveError);
+  }
+  function queueChannelStop(mode){
+    channelOperation=channelOperation.catch(()=>{}).then(()=>{
+      if(!transportBusy&&!preparingRecording&&!replay)stopChannel(mode);
+    }).catch(showLiveError);
+  }
+  function runPadSingle(tap){
+    // Selection happens synchronously on pointerdown. A delayed playback
+    // action must not steal selection from a newer instrument tap.
+    if(!synth.modes.some(mode=>mode.id===tap.mode))return;
+    if(tap.playing){
+      if(selected===tap.mode){
+        showActiveControl();
+        el("mainSoundControls").scrollIntoView({block:"nearest",behavior:"smooth"});
+      }
+    }else queueChannelStart(tap.mode);
+  }
   async function stopLive() {
     if(replay) {
       clearInterval(replay.timer);
@@ -1098,46 +1137,59 @@
     marker.className="pad-marker";
     marker.setAttribute("aria-hidden","true");
     button.append(title,marker);
+    // Defer a single tap until the double-tap window closes.
+    // The second tap never inadvertently starts or stops a sound.
     let pointer=null,initialY=0,moved=false;
     button.addEventListener("pointerdown",event=>{
-      if(!event.isPrimary||event.button!==0||pointer!==null) return;
+      if(!event.isPrimary||event.button!==0||pointer!==null)return;
       event.preventDefault();
-      pointer=event.pointerId;
-      initialY=event.clientY;
-      moved=false;
+      pointer=event.pointerId;initialY=event.clientY;moved=false;
       button.setPointerCapture(pointer);
       button.focus({preventScroll:true});
-      // Prepare and unlock during the trusted iOS pointer gesture, not only
-      // in the subsequent Promise-based double-tap playback queue.
+      // Selection is immediate; only playback waits for the double-tap window.
+      selectPad(mode);
       if(!live)ensureAudio().catch(showLiveError);
       else if(live.ctx.state!=="running")gestureUnlockAudio();
-      selectPad(mode);
     });
     button.addEventListener("pointermove",event=>{
-      if(event.pointerId!==pointer) return;
-      if(Math.abs(event.clientY-initialY)>7) moved=true;
-
+      if(event.pointerId===pointer&&Math.abs(event.clientY-initialY)>7)moved=true;
     });
-    for(const type of ["pointerup","pointercancel","lostpointercapture"]) {
+    for(const type of ["pointerup","pointercancel","lostpointercapture"]){
       button.addEventListener(type,event=>{
-        if(event.pointerId!==pointer) return;
-        if(type==="pointerup"){
-          if(moved) {
-            lastPadTap=null;
-          } else {
-            const now=performance.now();
-            if(lastPadTap?.mode===mode.id&&now-lastPadTap.at<390){
-              lastPadTap=null;
-              selectPad(mode);
-              showTouchWindow(true);
-            } else lastPadTap={mode:mode.id,at:now};
+        if(event.pointerId!==pointer)return;
+        if(type==="pointerup"&&!moved){
+          const playing=Boolean(live?.channels.has(mode.id)||melodyLoops.has(mode.id));
+          const now=performance.now();
+          if(pendingPadTap?.mode===mode.id&&now-pendingPadTap.at<PAD_DOUBLE_MS){
+            clearTimeout(pendingPadTap.timer);
+            const initiallyPlaying=pendingPadTap.playing;
+            pendingPadTap=null;
+            selectPad(mode);
+            if(initiallyPlaying)queueChannelStop(mode.id);
+            else showTouchWindow(true);
+          }else{
+            if(pendingPadTap){
+              clearTimeout(pendingPadTap.timer);
+              runPadSingle(pendingPadTap);
+            }
+            const tap={mode:mode.id,playing,at:now};
+            tap.timer=setTimeout(()=>{
+              if(pendingPadTap!==tap)return;
+              pendingPadTap=null;
+              runPadSingle(tap);
+            },PAD_DOUBLE_MS);
+            pendingPadTap=tap;
           }
         }
         pointer=null;
       });
     }
     button.addEventListener("click",event=>{
-      if(event.detail===0) selectPad(mode);
+      if(event.detail===0){
+        selectPad(mode);
+        if(live?.channels.has(mode.id)||melodyLoops.has(mode.id))showActiveControl();
+        else queueChannelStart(mode.id);
+      }
     });
     button.addEventListener("keydown",event=>{
       if(event.key==="Enter"||event.key===" "){
@@ -1156,12 +1208,47 @@
     });
     familyContainers.get(visual.family.id).appendChild(button);
   }
+  // The main panel mirrors the original editor inputs, preserving one source
+  // of truth for live sound changes, performance JSON, and instrument settings.
+  const mainTabs=el("mainSoundControls").querySelector(".piko-main-control-tabs");
+  for(const id of controlIds){
+    const original=document.querySelector('.piko-controller-tabs [data-control="'+id+'"]');
+    const mirror=original.cloneNode(true);
+    mainTabs.append(mirror);
+    mirror.addEventListener("click",()=>{
+      activeControl=id;
+      showActiveControl();
+    });
+  }
+  const mainLabel=document.createElement("label");
+  mainLabel.className="control";
+  const mainHead=document.createElement("span");
+  mainHead.className="control-head";
+  mainTitle=document.createElement("strong");
+  mainValue=document.createElement("output");
+  mainInput=document.createElement("input");
+  mainInput.id="mainControlRange";mainInput.type="range";
+  mainHead.append(mainTitle,mainValue);
+  mainLabel.append(mainHead,mainInput);
+  el("mainControlSlider").append(mainLabel);
+  mainInput.addEventListener("input",()=>{
+    const source=el(activeControl);
+    source.value=mainInput.value;
+    source.dispatchEvent(new Event("input",{bubbles:true}));
+  });
   function showActiveControl(){
-    for(const button of document.querySelectorAll(".piko-controller-tabs [data-control]"))
+    for(const button of document.querySelectorAll(".piko-controller-tabs [data-control],.piko-main-control-tabs [data-control]"))
       button.setAttribute("aria-pressed",String(button.dataset.control===activeControl));
     for(const id of controlIds)
       el(id).closest(".control").hidden=id!==activeControl;
     updateLabels();
+    const source=el(activeControl);
+    mainInput.min=source.min;mainInput.max=source.max;
+    mainInput.step=source.step;mainInput.value=source.value;
+    mainTitle.textContent=activeControl==="pitch"&&touchStrings.has(selected)?"Tuning":
+      activeControl[0].toUpperCase()+activeControl.slice(1);
+    mainValue.value=el(activeControl+"Value").value;
+    mainInput.setAttribute("aria-label",mainTitle.textContent);
   }
   for(const button of document.querySelectorAll(".piko-controller-tabs [data-control]")){
     button.addEventListener("click",()=>{

@@ -269,7 +269,8 @@
     motion:clamp(x.motion,0,100),
     space:clamp(x.space,0,100),
     tempo:clamp(x.tempo,60,180),
-    volume:clamp(x.volume??100,0,100)
+    volume:clamp(x.volume??100,0,100),
+    speed:clamp(x.speed??100,50,200)
   });
   const noiseCache = new WeakMap();
   function noise(ctx) {
@@ -377,7 +378,7 @@
   }
 
   function spacing(mode,p) {
-    const beat=60/p.tempo;
+    const beat=60/(p.tempo*p.speed/100);
     return mode==="organ" ? 2*beat :
            mode==="harp" ? beat*0.75 :
            mode==="balalaika" ? beat*0.5 :
@@ -787,7 +788,7 @@
       n.buffer=noise(ctx);n.loop=true;n.connect(dest);n.start(at);sources.push(n);
       return n;
     }
-    function rate(p,k=1) {return k*(0.025+0.45*p.motion/100)*p.tempo/108;}
+    function rate(p,k=1) {return k*(0.025+0.45*p.motion/100)*p.tempo/108*p.speed/100;}
     function tone(wave,ratio,level,dest=output) {
       const v=osc(wave,dest,110*ratio,level);
       bind(v.o.frequency,p=>p.pitch*ratio);
@@ -938,7 +939,7 @@
       while(session.next<endTime && count<400) {
         const i=session.index%score.notes.length;
         const [position,pitch,length,velocity,slide]=score.notes[i];
-        const beat=60/session.params.tempo;
+        const beat=60/(session.params.tempo*session.params.speed/100);
         const at=session.next;
         trigger(session.ctx,session.mix,session.mode,session.params,at,session.index,
           {pitch,velocity,start:0,end:length*beat,slide,demo:true});
@@ -991,15 +992,19 @@
     let count=0;
     while (!m.finished && count<160 &&
            m.index<m.notes.length &&
-           m.startAt+m.cycle*m.duration+m.notes[m.index].start<endTime) {
+           m.startAt+(m.cycle*m.duration+m.notes[m.index].start)/
+              (session.params.speed/100)<endTime) {
       const n=m.notes[m.index];
-      const at=m.startAt+m.cycle*m.duration+n.start;
+      const at=m.startAt+(m.cycle*m.duration+n.start)/(session.params.speed/100);
       const voice= session.ctx.createGain();
       // MIDI velocity controls output level, without altering instrument timbre.
       voice.gain.value=(n.velocity/127)**1.5;
       voice.connect(session.mix.input);
+      // Speed affects both MIDI onset spacing and note length.
+      const speed=session.params.speed/100;
+      const timedNote={...n,end:n.start+(n.end-n.start)/speed};
       trigger(session.ctx,{input:voice},session.mode,session.params,
-        at,m.index,n,m.cycle*m.notes.length+m.index);
+        at,m.index,timedNote,m.cycle*m.notes.length+m.index);
       m.index++;
       count++;
       if(m.index===m.notes.length) {
@@ -1157,7 +1162,17 @@
     }
   }
   function change(session,params) {
-    session.params=controls(params);
+    const next=controls(params);
+    // Keep MIDI's musical phase continuous when Speed changes live.
+    // Avoid restarting the score or jumping its playhead backward.
+    if(session.midi&&next.speed!==session.params.speed){
+      const now=session.ctx.currentTime;
+      const midi=session.midi;
+      const oldSpeed=session.params.speed/100;
+      const newSpeed=next.speed/100;
+      midi.startAt=now-(now-midi.startAt)*oldSpeed/newSpeed;
+    }
+    session.params=next;
     updateMix(session.mix,session.params);
     if(session.continuous) session.continuous.update(session.params);
     if(session.touch&&session.continuous) touchExpression(session);

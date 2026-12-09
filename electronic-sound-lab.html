@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=melody-orchestra-editor-v1">
+<link rel="stylesheet" href="electronic-lab.css?v=main-speed-pad-gestures-v1">
 <script src="electronic-acoustic-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-repertoire-v33.js?v=integrated-v33" defer></script>
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
-<script src="electronic-synth-v33.js?v=string-tuning-new-melody-v1" defer></script>
+<script src="electronic-synth-v33.js?v=main-speed-pad-gestures-v1" defer></script>
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
-<script src="electronic-performance.js?v=floating-touch-orchestra-v1" defer></script>
+<script src="electronic-performance.js?v=main-speed-pad-gestures-v1" defer></script>
 <script src="electronic-klee-groups.js?v=color-only-painted-dots-v1" defer></script>
-<script src="electronic-lab.js?v=string-tuning-new-melody-v1" defer></script>
+<script src="electronic-lab.js?v=main-speed-pad-gestures-v1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 <script>if(new URLSearchParams(location.search).has("design"))document.documentElement.classList.add("design-embedded-root");</script>
 <style>
@@ -114,9 +114,17 @@
     
   </div>
   
+  <section id="mainSoundControls" class="piko-main-sound-controls" aria-label="Overall controls for selected instrument">
+    <div class="piko-main-controls-heading">
+      <strong id="mainControlTitle">Overall sound controls · Deep Sub</strong>
+      <span id="mainControlStatus" role="status">Ready to shape the selected sound</span>
+    </div>
+    <div class="piko-main-control-tabs" role="group" aria-label="Overall sound controller"></div>
+    <div id="mainControlSlider" class="piko-main-control-slider"></div>
+  </section>
   <div class="instrument-grid chromatic-grid" id="instrumentGrid" role="group" aria-label="Thirty-six playable sound pads arranged in three synthesis families"></div>
   <p class="mode-explanation" id="modeExplanation"></p>
-  <p class="hint">Tap a sound to select it. Double tap to open its floating player and sound controls.</p>
+  <p class="hint">Stopped: tap to play the default melody, double tap to open the player. Playing: tap to shape the sound, double tap to stop.</p>
 </section>
 
 <aside id="touchPanel" class="piko-touch-window" role="dialog" aria-label="Instrument playing surface and sound editor" aria-modal="false" hidden>
@@ -147,6 +155,7 @@
     <button type="button" data-control="space" aria-pressed="false">Space</button>
     <button type="button" data-control="tempo" aria-pressed="false">Tempo</button>
     <button type="button" data-control="volume" aria-pressed="false">Volume</button>
+    <button type="button" data-control="speed" aria-pressed="false">Speed</button>
   </div>
   <div class="control-grid">
     <label class="control"><span class="control-head"><strong>Pitch</strong><output id="pitchValue">110 Hz</output></span><input id="pitch" type="range" min="55" max="440" step="1" value="110"><small>Fundamental frequency — low to high</small></label>
@@ -155,6 +164,7 @@
     <label class="control"><span class="control-head"><strong>Space</strong><output id="spaceValue">25%</output></span><input id="space" type="range" min="0" max="100" step="1" value="25"><small>Short echo and stereo ambience</small></label>
     <label class="control"><span class="control-head"><strong>Tempo</strong><output id="tempoValue">108 BPM</output></span><input id="tempo" type="range" min="60" max="180" step="1" value="108"><small id="tempoHint">Speed of repeated notes or events</small></label>
     <label class="control"><span class="control-head"><strong>Volume</strong><output id="volumeValue">100%</output></span><input id="volume" type="range" min="0" max="100" step="1" value="100"><small>Independent level of selected instrument</small></label>
+    <label class="control"><span class="control-head"><strong>Speed</strong><output id="speedValue">100%</output></span><input id="speed" type="range" min="50" max="200" step="5" value="100"><small>Playback speed multiplier · 100% is original speed.</small></label>
   </div>
   <p class="hint">Each instrument retains its own settings when you select another sound. In LIVE mode, moving a control changes the sound during playback.</p>
 </section>

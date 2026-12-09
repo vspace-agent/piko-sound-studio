@@ -7,16 +7,17 @@
   if(MODES.size!==36)throw Error("V3.3 sound engine must load before performance recorder");
   const LIMITS = Object.freeze({
     pitch:[55,440],character:[0,100],motion:[0,100],space:[0,100],
-    tempo:[60,180],volume:[0,100]
+    tempo:[60,180],volume:[0,100],speed:[50,200]
   });
   const MAX_SECONDS=1200,MAX_EVENTS=30000,MAX_BYTES=1500000;
   function settings(value) {
     if(!value||typeof value!=="object"||Array.isArray(value))throw Error("Invalid instrument settings");
     const result={};
     for(const [key,[min,max]] of Object.entries(LIMITS)) {
-      if(!Number.isFinite(value[key])||value[key]<min||value[key]>max)
+      const input=key==="speed"&&value[key]===undefined?100:value[key];
+      if(!Number.isFinite(input)||input<min||input>max)
         throw Error("Invalid "+key+" value");
-      result[key]=value[key];
+      result[key]=input;
     }
     return result;
   }

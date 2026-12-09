@@ -640,3 +640,22 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
   .piko-floating-controls .piko-controller-tabs{gap:3px}
   .piko-floating-controls .piko-controller-tabs button{font-size:10px;padding:6px 0}
 }
+
+/* Visible Orchestra sound controls: same values and event handlers as the floating editor. */
+.piko-main-sound-controls{display:grid;gap:9px;margin:12px 0 15px;padding:12px;border:1px solid #9fb6a3;border-radius:12px;background:#f4f8f1}
+.piko-main-controls-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#284735}
+#mainControlStatus{font-size:12px;color:#52705e}
+.piko-main-control-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.piko-main-control-tabs button{min-width:0;min-height:39px;padding:5px 1px;border:1px solid #a2b9a7;border-radius:7px;background:#fff;color:#284735;font-size:clamp(10px,1.3vw,13px);font-weight:650}
+.piko-main-control-tabs button[aria-pressed=true]{background:#365b42;color:#fff}
+.piko-main-control-slider .control{display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px}
+.piko-main-control-slider .control-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:130px}
+.piko-main-control-slider input[type=range]{width:100%;min-width:0;flex:1}
+.piko-main-sound-controls[data-inactive=true]{opacity:.85}
+@media(max-width:600px){
+ .piko-main-sound-controls{padding:9px}
+ .piko-main-control-tabs{gap:2px}
+ .piko-main-control-tabs button{font-size:clamp(9px,2.4vw,11px);padding:4px 0}
+ .piko-main-control-slider .control{flex-wrap:wrap}
+ .piko-main-control-slider .control-head{width:100%}
+}
