@@ -670,6 +670,23 @@
     button.style.setProperty("--klee-top",visual.colors[0]);
     button.style.setProperty("--klee-mid",visual.colors[1]);
     button.style.setProperty("--klee-bottom",visual.colors[2]);
+    // Instrument-specific painting marks; no changes to touch or audio logic.
+    const texture=visual.texture;
+    for(const [key,value] of Object.entries({
+      "--mark-spacing-x":texture.spacingX,
+      "--mark-spacing-y":texture.spacingY,
+      "--mark-width":texture.dotWidth,
+      "--mark-height":texture.dotHeight,
+      "--mark-ink":texture.ink,
+      "--mark-warm":texture.warm,
+      "--warm-mark-width":texture.warmDotWidth,
+      "--warm-mark-height":texture.warmDotHeight,
+      "--mark-offset-x":texture.offsetX,
+      "--mark-offset-y":texture.offsetY,
+      "--paint-line-angle":texture.angle,
+      "--paint-line-split":texture.split,
+      "--paint-line-shift":texture.shift
+    }))button.style.setProperty(key,value);
     button.style.setProperty("--pad-hue",String(Math.round(index*360/synth.modes.length)));
     button.title=visual.family.name+" · "+mode.title;
     button.setAttribute("aria-pressed",String(selected===mode.id));

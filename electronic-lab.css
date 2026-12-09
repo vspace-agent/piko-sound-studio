@@ -295,15 +295,36 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
 }
 
 
-/* Three source-painting palettes: closely spaced irregular pigment rings.
-   Preserve six-column iPhone sizing and the playing/selected indicators. */
+/* Each pad has its own mark density, ring shape, stagger, warm pigment flecks
+   and compositional line position, drawn from its section of the painting. */
 .chromatic-grid .instrument,
 .chromatic-grid .instrument:hover,
 .chromatic-grid .instrument[aria-pressed=true] {
   background:
-    radial-gradient(ellipse 2.5px 3px at 5px 7px, transparent 38%, #302e2960 54%, transparent 76%) 0 0/14px 14px,
-    radial-gradient(ellipse 2px 2.5px at 9px 5px, transparent 38%, #faf6e390 57%, transparent 80%) 0 0/17px 17px,
-    linear-gradient(148deg,transparent 0 37%,#fff7e327 37% 40%,transparent 40% 100%),
+    radial-gradient(
+      ellipse var(--mark-width) var(--mark-height)
+      at var(--mark-offset-x) var(--mark-offset-y),
+      transparent 29%,var(--mark-ink) 42% 65%,transparent 80%
+    ) 0 0/var(--mark-spacing-x) var(--mark-spacing-y),
+    radial-gradient(
+      ellipse var(--warm-mark-width) var(--warm-mark-height)
+      at 8px 10px,
+      transparent 10%,var(--mark-warm) 29% 67%,transparent 84%
+    ) 0 0/calc(var(--mark-spacing-x) * 2.4) calc(var(--mark-spacing-y) * 2.2),
+    linear-gradient(
+      var(--paint-line-angle),
+      transparent 0 var(--paint-line-split),
+      #fff9e040 var(--paint-line-split),
+      #fff9e040 calc(var(--paint-line-split) + 2.5%),
+      transparent calc(var(--paint-line-split) + 2.5%) 100%
+    ),
+    linear-gradient(
+      calc(var(--paint-line-angle) + 90deg),
+      transparent 0 var(--paint-line-shift),
+      #413c3030 var(--paint-line-shift),
+      #413c3030 calc(var(--paint-line-shift) + 1.6%),
+      transparent calc(var(--paint-line-shift) + 1.6%) 100%
+    ),
     linear-gradient(to bottom,var(--klee-top),var(--klee-mid) 53%,var(--klee-bottom));
 }
 .chromatic-grid .instrument strong {
