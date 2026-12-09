@@ -1065,7 +1065,10 @@
     if(voice.output){
       const cleanup=session.ctx.createBufferSource();
       cleanup.buffer=session.ctx.createBuffer(1,1,session.ctx.sampleRate);
-      cleanup.onended=()=>voice.output.disconnect();
+      cleanup.onended=()=>{
+        voice.output.disconnect();
+        voice.toneFilter?.disconnect();
+      };
       cleanup.start(now+release+0.04);
     }
   }
@@ -1100,9 +1103,21 @@
       }
     });
     try{
+      const strings=new Set(["harp","guitar","guzheng","balalaika","kalimba"]);
+      const isString=strings.has(mode);
       trigger(tracked,session.mix,mode,
-        {...session.params,character:clamp(session.params.character+(0.5-voice.y)*60,0,100)},
+        {...session.params,character:clamp(session.params.character+
+          (isString?voice.x-0.5:0.5-voice.y)*60,0,100)},
         at,touch.serial++,{pitch:Math.round(clamp(pitch,0,127)),start:0,end:held},0,voice);
+      if(isString&&voice.output){
+        const tone=ctx.createBiquadFilter();
+        tone.type="lowpass";
+        tone.frequency.value=900+14500*Math.pow(voice.x,1.65);
+        voice.output.disconnect();
+        voice.output.connect(tone);
+        tone.connect(session.mix.input);
+        voice.toneFilter=tone;
+      }
       if(voice.output){
         voice.baseGain=voice.output.gain.value;
         voice.output.gain.value=voice.baseGain*(0.35+0.65*(1-voice.y));
@@ -1119,6 +1134,10 @@
     voice.x=clamp(x,0,1);voice.y=clamp(y,0,1);
     voice.release=0.09+2.9*Math.pow(voice.y,1.65);
     if(session.continuous){touchExpression(session);return;}
+    if(voice.toneFilter){
+      voice.toneFilter.frequency.setTargetAtTime(
+        900+14500*Math.pow(voice.x,1.65),session.ctx.currentTime,0.035);
+    }
     if(voice.oneShot) return;
     const cents=100*(pitch-voice.pitch);
     for(const source of voice.sources){

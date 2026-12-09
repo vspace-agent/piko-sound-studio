@@ -181,31 +181,36 @@
   let touchSession=null,touchMode=null;
   // A local, bounded phrase recorder independent of optional JSON capture.
   const touchMelodies=new Map(), melodyLoops=new Map();
-  const MAX_MELODY_SECONDS=45, MELODY_GAP_SECONDS=2.5;
+  // Continue building each instrument's phrase across pauses until explicitly reset.
+  const MELODY_JOIN_SECONDS=0.16;
   function rememberTouchMelody(type,mode,voice,point){
     const now=live?.ctx.currentTime;
     if(!Number.isFinite(now))return;
     let phrase=touchMelodies.get(mode);
-    if(type==="note-on"&&(!phrase||now-phrase.last>MELODY_GAP_SECONDS||
-       now-phrase.start>MAX_MELODY_SECONDS)){
+    if(type==="note-on"&&!phrase){
       phrase={start:now,last:now,events:[]};
       touchMelodies.set(mode,phrase);
     }
     if(!phrase)return;
+    if(type==="note-on"&&phrase.events.length&&now-phrase.last>MELODY_JOIN_SECONDS){
+      // A pause between playing sessions should not insert minutes of silence
+      // into the eventual loop. Continue after the previous musical event.
+      phrase.start+=now-phrase.last-MELODY_JOIN_SECONDS;
+    }
     const event={time:Math.max(0,now-phrase.start),type,voice};
     if(point){
       event.pitch=point.pitch;
       event.x=point.x;
       event.y=point.y;
     }
+    // Never silently discard earlier notes or begin a different melody.
+    // Once the event budget is exhausted, preserve the complete captured phrase.
+    if(phrase.events.length>=10000){
+      el("touchStatus").textContent="Melody recording full · Start New Melody to record again.";
+      return;
+    }
     phrase.events.push(event);
     phrase.last=now;
-    if(phrase.events.length>1800){
-      phrase.events.splice(0,phrase.events.length-900);
-      const offset=phrase.events[0].time;
-      for(const entry of phrase.events)entry.time-=offset;
-      phrase.start=now-phrase.events.at(-1).time;
-    }
   }
   function stopMelodyLoop(mode){
     const loop=melodyLoops.get(mode);
@@ -337,7 +342,7 @@
     el("touchHint").textContent={
       xy:"Left/right = pitch · upper = short tail, lower = long tail · fingers blend.",
       bow:"Left/right = pitch · upper = short release, lower = long resonance.",
-      strings:"Tap or sweep strings · higher touch = shorter, lower = longer ring.",
+      strings:"Select a pitched string vertically · left = warm, right = bright · Tuning shifts all notes.",
       keys:"Play notes and chords · upper = short, lower = long overlapping tails.",
       pads:"Tap and bend notes · vertical position controls vibration tail.",
       drums:"Tap percussion · upper = short, lower = longer ringing tail."
@@ -364,13 +369,18 @@
     }
     updateTouchKeep();
   }
+  function stringTuningOffset(mode){
+    return touchStrings.has(mode)?
+      12*Math.log2(channelSettings.get(mode).pitch/defaults.pitch):0;
+  }
   function touchPoint(event,kind){
     const surface=el("touchSurface"),r=surface.getBoundingClientRect();
     const x=Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(1,r.width)));
     const y=Math.max(0,Math.min(1,(event.clientY-r.top)/Math.max(1,r.height)));
     const candidate=document.elementFromPoint(event.clientX,event.clientY)?.closest("[data-note]");
     const pad=candidate&&surface.contains(candidate)?candidate:null;
-    return {x,y,pad,pitch:pad?Number(pad.dataset.note):touchBaseNote(selected)+24*x};
+    const base=pad?Number(pad.dataset.note):touchBaseNote(selected)+24*x;
+    return {x,y,pad,pitch:base+stringTuningOffset(selected)};
   }
   function updateTouchKeep(){
     const kept=melodyLoops.has(selected);
@@ -404,7 +414,12 @@
     el("touchClose").addEventListener("click",()=>showTouchWindow(false));
     // Full-screen editing must preserve access to the existing Stop All transport.
     el("touchStopAll").addEventListener("click",()=>el("liveStart").click());
-    el("touchPanic").addEventListener("click",releaseTouchFingers);
+    el("touchPanic").addEventListener("click",()=>{
+      releaseTouchFingers();
+      touchMelodies.delete(selected);
+      el("touchStatus").textContent="New melody ready · play notes to begin a fresh phrase.";
+      updateTouchKeep();
+    });
     el("touchOctave").addEventListener("change",drawTouchSurface);
     el("touchKeep").addEventListener("click",()=>{
       toggleMelodyLoop(selected).catch(showLiveError);
@@ -442,7 +457,22 @@
       if(!finger)return;
       const point=touchPoint(event,finger.kind);
       if(finger.kind==="strings"||finger.kind==="keys"||finger.kind==="drums"){
-        if(!point.pad||point.pad===finger.pad)return;
+        if(!point.pad)return;
+        if(point.pad===finger.pad){
+          if(finger.kind==="strings"&&finger.started&&touchSession?.touch){
+            // A lateral movement on the same string changes its plucking tone,
+            // not its pitch and not the number of notes in the phrase.
+            synth.touchMove(touchSession,finger.voice,finger.pitch,point.x,finger.y);
+            const now=performance.now();
+            if(!finger.lastMove||now-finger.lastMove>=55){
+              const gesture={...point,pitch:finger.pitch,y:finger.y};
+              captureTouchEvent("note-move",finger.mode,finger.voice,gesture);
+              rememberTouchMelody("note-move",finger.mode,finger.voice,gesture);
+              finger.lastMove=now;
+            }
+          }
+          return;
+        }
         finger.pad?.classList.remove("pressed");
         point.pad.classList.add("pressed");
         Object.assign(finger,point);
@@ -799,13 +829,22 @@
     for(const id of controlIds) el(id).value=settings[id];
   }
   function updateLabels() {
+    const stringInstrument=touchStrings.has(selected);
+    for(const button of document.querySelectorAll('.piko-controller-tabs [data-control="pitch"]'))
+      button.textContent=stringInstrument?"Tuning":"Pitch";
+    const pitchHead=el("pitch").closest(".control").querySelector("strong");
+    pitchHead.textContent=stringInstrument?"Tuning":"Pitch";
     for (const id of controlIds) {
       const suffix = id==="pitch" ? " Hz" : id==="tempo" ? " BPM" : "%";
-      el(id+"Value").value = el(id).value+suffix;
+      el(id+"Value").value = id==="pitch"&&stringInstrument?
+        (12*Math.log2(Number(el(id).value)/defaults.pitch)).toFixed(1)+" st":
+        el(id).value+suffix;
     }
     const input=el(activeControl);
     const fraction=(Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min));
-    el("performanceValue").value=activeControl[0].toUpperCase()+activeControl.slice(1)+" · "+el(activeControl+"Value").value;
+    const label=activeControl==="pitch"&&stringInstrument?"Tuning":
+      activeControl[0].toUpperCase()+activeControl.slice(1);
+    el("performanceValue").value=label+" · "+el(activeControl+"Value").value;
     for(const pad of document.querySelectorAll(".instrument")) {
       pad.style.setProperty("--pad-value",fraction*100+"%");
     }
