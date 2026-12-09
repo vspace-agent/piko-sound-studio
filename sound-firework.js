@@ -25,6 +25,15 @@
   });
 
 
+  const groupSpecies=Object.freeze([
+    species.organ,
+    {name:"Ruby Heart",hue:345,form:"heart",speed:.65,count:240},
+    {name:"Sapphire Butterfly",hue:220,form:"butterfly",speed:.65,count:260},
+    {name:"Emerald Lotus",hue:145,form:"lotus",speed:.6,count:280},
+    {name:"Amethyst Vortex",hue:285,form:"vortex",speed:.75,count:260},
+    {name:"Rainbow Crown",hue:35,form:"crown",speed:.7,count:280}
+  ]);
+
   function create(canvas){
     const g=canvas.getContext("2d");
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -32,6 +41,7 @@
     let lastVoice=null,frameCount=0,seed=1,singleBurstDone=false;
     let clock=0,nextBurst=0,previousEnergy=0,flash=0;
     let origin={x:.5,y:.43};
+    let groupIndex=0,displayProfile=null;
 
     function random(){
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
@@ -58,6 +68,44 @@
         let radius=.28+.72*Math.sqrt(random());
         let vertical=1;
         switch(profile.form){
+          case "heart": {
+            const t=i*TAU/count;
+            const x=16*Math.sin(t)**3/18;
+            const y=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/18;
+            angle=Math.atan2(y,x);
+            radius=Math.hypot(x,y)*(.86+.14*random());
+            break;
+          }
+          case "butterfly": {
+            const t=i*TAU/count;
+            const r=Math.exp(Math.cos(t))-2*Math.cos(4*t)-Math.sin(t/12)**5;
+            const x=Math.sin(t)*r/4;
+            const y=-Math.cos(t)*r/4;
+            angle=Math.atan2(y,x);
+            radius=Math.hypot(x,y)*(.82+.18*random());
+            break;
+          }
+          case "lotus": {
+            const petal=i%8;
+            const u=random();
+            angle=-Math.PI/2+(petal-3.5)*.32+(random()-.5)*.28*Math.sin(Math.PI*u);
+            radius=.25+.75*u;
+            vertical=.85;
+            break;
+          }
+          case "vortex": {
+            const arm=i%3;
+            radius=.18+.82*random();
+            angle=arm*TAU/3+radius*5.4+rotation+(random()-.5)*.09;
+            vertical=.72;
+            break;
+          }
+          case "crown": {
+            const ray=i%9;
+            angle=-Math.PI+(ray+.5)*Math.PI/9+(random()-.5)*.08;
+            radius=(ray%2===0?.95:.65)*(.65+.35*random());
+            break;
+          }
           case "sphere": radius=.65+.35*random(); break;
           case "star": radius*=.48+.52*Math.abs(Math.cos(angle*5)); break;
           case "petals": radius*=.64+.36*Math.cos(angle*6); break;
@@ -88,7 +136,9 @@
           gravity:Math.min(width,height)*1.65*(profile.form==="willow"?.19:.115),
           drag:profile.form==="willow"?.72:.85,
           age:0,life,band,
-          hue:((baseHue+(random()-.5)*(22+character*75))%360+360)%360,
+          hue:((baseHue+(profile.form==="crown"?(i%9)*40:
+            profile.form==="vortex"?radius*65:0)
+            +(random()-.5)*(22+character*75))%360+360)%360,
           size:1.15+random()*1.65,
           brightness:(.72+.28*energy)*(.8+.2*spectral),
           phase:random()*TAU,
@@ -101,7 +151,7 @@
     }
 
     function render(frame){
-      const profile=species[frame.mode]||species.organ;
+      const baseProfile=species[frame.mode]||species.organ;
       const rect=canvas.getBoundingClientRect();
       const dpr=Math.min(2,window.devicePixelRatio||1);
       const w=Math.max(1,Math.round(rect.width*dpr));
@@ -126,6 +176,8 @@
           nextBurst=clock;
           previousEnergy=0;
           singleBurstDone=false;
+          groupIndex=0;
+          displayProfile=baseProfile;
         }
         mode=frame.mode;
         lastVoice=frame.voice;
@@ -145,7 +197,9 @@
         ? !singleBurstDone
         : (clock>=nextBurst||(onset&&clock>=nextBurst-interval*.35)))){
         singleBurstDone=true;
-        burst(profile,frame,energy,motion,character,space);
+        displayProfile=frame.singleSound?baseProfile:
+          groupSpecies[groupIndex++%groupSpecies.length];
+        burst(displayProfile,frame,energy,motion,character,space);
         nextBurst=clock+interval*(1.15-.3*energy);
       }
       previousEnergy=energy;
@@ -222,7 +276,9 @@
       particles=particles.filter(p=>p.age<p.life);
       g.globalCompositeOperation="source-over";
       frameCount++;
+      const profile=frame.singleSound?baseProfile:(displayProfile||baseProfile);
       canvas.dataset.species=frame.mode;
+      canvas.dataset.firework=profile.name;
       canvas.dataset.form=profile.form;
       canvas.dataset.luminosity=energy.toFixed(4);
       canvas.dataset.frame=String(frameCount);
@@ -233,5 +289,5 @@
     return {render};
   }
 
-  window.SoundFirework=Object.freeze({create,species});
+  window.SoundFirework=Object.freeze({create,species,groupSpecies});
 })();
