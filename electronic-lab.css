@@ -606,3 +606,37 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
 .chromatic-grid .instrument[aria-pressed=true]{
   cursor:pointer;
 }
+
+/* One selected controller at a time; six compact buttons restore the original UI. */
+.piko-floating-controls .piko-controller-tabs{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:5px;
+  margin-bottom:11px;
+}
+.piko-floating-controls .piko-controller-tabs button{
+  min-width:0;
+  min-height:40px;
+  padding:6px 2px;
+  border:1px solid #aebfad;
+  border-radius:9px;
+  background:#fffefa;
+  color:#254337;
+  font-size:clamp(10px,1.9vw,13px);
+  font-weight:650;
+}
+.piko-floating-controls .piko-controller-tabs button[aria-pressed=true]{
+  background:#496b53;
+  border-color:#496b53;
+  color:white;
+}
+.piko-floating-controls .control-grid{display:block}
+.piko-floating-controls .control-grid .control[hidden]{display:none!important}
+.piko-floating-controls .control-grid .control:not([hidden]){display:block}
+.piko-floating-controls .control-grid .control input[type=range]{width:100%}
+.piko-touch-window #touchPanic{min-height:42px;padding:8px 11px}
+@media(max-width:600px){
+  .piko-touch-window .piko-touch-toolbar{flex-wrap:wrap}
+  .piko-floating-controls .piko-controller-tabs{gap:3px}
+  .piko-floating-controls .piko-controller-tabs button{font-size:10px;padding:6px 0}
+}

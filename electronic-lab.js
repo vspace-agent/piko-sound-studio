@@ -179,6 +179,106 @@
     guitar:52,balalaika:55,guzheng:55,harp:60,kalimba:60};
   const touchNoteNames=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
   let touchSession=null,touchMode=null;
+  // A local, bounded phrase recorder independent of optional JSON capture.
+  const touchMelodies=new Map(), melodyLoops=new Map();
+  const MAX_MELODY_SECONDS=45, MELODY_GAP_SECONDS=2.5;
+  function rememberTouchMelody(type,mode,voice,point){
+    const now=live?.ctx.currentTime;
+    if(!Number.isFinite(now))return;
+    let phrase=touchMelodies.get(mode);
+    if(type==="note-on"&&(!phrase||now-phrase.last>MELODY_GAP_SECONDS||
+       now-phrase.start>MAX_MELODY_SECONDS)){
+      phrase={start:now,last:now,events:[]};
+      touchMelodies.set(mode,phrase);
+    }
+    if(!phrase)return;
+    const event={time:Math.max(0,now-phrase.start),type,voice};
+    if(point){
+      event.pitch=point.pitch;
+      event.x=point.x;
+      event.y=point.y;
+    }
+    phrase.events.push(event);
+    phrase.last=now;
+    if(phrase.events.length>1800){
+      phrase.events.splice(0,phrase.events.length-900);
+      const offset=phrase.events[0].time;
+      for(const entry of phrase.events)entry.time-=offset;
+      phrase.start=now-phrase.events.at(-1).time;
+    }
+  }
+  function stopMelodyLoop(mode){
+    const loop=melodyLoops.get(mode);
+    if(!loop)return false;
+    clearInterval(loop.timer);
+    melodyLoops.delete(mode);
+    synth.touchAllOff(loop.session);
+    synth.dispose(loop.session);
+    updateMixHeadroom();
+    syncTransport();
+    return true;
+  }
+  async function toggleMelodyLoop(mode){
+    if(replay||transportBusy||preparingRecording)return;
+    if(melodyLoops.has(mode)){
+      stopMelodyLoop(mode);
+      return;
+    }
+    releaseTouchFingers();
+    const phrase=touchMelodies.get(mode);
+    const events=phrase?.events||[];
+    if(!events.some(event=>event.type==="note-on")){
+      el("touchStatus").textContent="Play a few notes first, then loop your melody.";
+      return;
+    }
+    const state=await ensureAudio();
+    if(el("autoPerformanceCapture").checked&&!capturingPerformance&&!replay)
+      await beginPerformance();
+    // Close any ordinary sustained channel to avoid doubling the loop's sound.
+    if(state.channels.has(mode))stopChannel(mode);
+    const session=createTouchVoiceSession(state,mode);
+    const notes=events.map(event=>({...event}));
+    const last=notes.at(-1).time;
+    const duration=Math.max(.35,last+.24);
+    const loop={session,notes,duration,index:0,cycle:0,at:state.ctx.currentTime,
+      timer:null,active:new Set()};
+    melodyLoops.set(mode,loop);
+    function tick(){
+      if(melodyLoops.get(mode)!==loop||live!==state)return;
+      const elapsed=state.ctx.currentTime-loop.at;
+      try{
+        let steps=0;
+        while(steps++<120){
+          const event=loop.notes[loop.index];
+          if(loop.cycle*duration+event.time>elapsed+.008)break;
+          if(event.type==="note-on"){
+            synth.touchOn(session,event.voice,event.pitch,event.x,event.y);
+            loop.active.add(event.voice);
+            captureTouchEvent("note-on",mode,event.voice,event);
+          }else if(event.type==="note-move"){
+            if(loop.active.has(event.voice)){
+              synth.touchMove(session,event.voice,event.pitch,event.x,event.y);
+              captureTouchEvent("note-move",mode,event.voice,event);
+            }
+          }else if(loop.active.has(event.voice)){
+            synth.touchOff(session,event.voice);
+            captureTouchEvent("note-off",mode,event.voice);
+            loop.active.delete(event.voice);
+          }
+          loop.index++;
+          if(loop.index>=loop.notes.length){
+            loop.index=0;
+            loop.cycle++;
+          }
+        }
+      }catch(error){stopMelodyLoop(mode);showLiveError(error);}
+    }
+    loop.timer=setInterval(tick,12);
+    tick();
+    updateMixHeadroom();
+    syncTransport();
+    el("touchStatus").textContent="Looping latest melody · closes safely with the editor.";
+  }
   function touchKind(mode){
     return synth.isContinuous(mode)?"xy":mode==="drums"?"drums":
       touchBowed.has(mode)?"bow":touchStrings.has(mode)?"strings":
@@ -192,6 +292,7 @@
       if(finger.started&&touchSession?.touch){
         synth.touchOff(touchSession,finger.voice);
         captureTouchEvent("note-off",finger.mode,finger.voice);
+        rememberTouchMelody("note-off",finger.mode,finger.voice);
       }
     }
     touchFingers.clear();
@@ -260,8 +361,8 @@
     return {x,y,pad,pitch:pad?Number(pad.dataset.note):touchBaseNote(selected)+24*x};
   }
   function updateTouchKeep(){
-    const kept=Boolean(live?.channels.has(selected));
-    el("touchKeep").textContent=kept?"✓ Playing in Orchestra":"＋ Add to live Orchestra";
+    const kept=melodyLoops.has(selected);
+    el("touchKeep").textContent=kept?"■ Stop melody loop":"＋ Loop latest melody in Orchestra";
     el("touchKeep").setAttribute("aria-pressed",String(kept));
   }
   function showTouchWindow(open){
@@ -294,10 +395,7 @@
     el("touchPanic").addEventListener("click",releaseTouchFingers);
     el("touchOctave").addEventListener("change",drawTouchSurface);
     el("touchKeep").addEventListener("click",()=>{
-      if(replay||transportBusy)return;
-      selectPad(synth.modes.find(mode=>mode.id===selected));
-      if(!live?.channels.has(selected))queueChannelToggle(selected);
-      else stopChannel(selected);
+      toggleMelodyLoop(selected).catch(showLiveError);
     });
     surface.addEventListener("pointerdown",async event=>{
       if(el("touchPanel").hidden||event.button>0||touchFingers.size>=10||replay)return;
@@ -319,6 +417,7 @@
         synth.touchOn(session,voice,point.pitch,point.x,point.y);
         finger.started=true;
         captureTouchEvent("note-on",mode,voice,point);
+        rememberTouchMelody("note-on",mode,voice,point);
         el("touchStatus").textContent="Playing "+synth.modes.find(item=>item.id===mode).title;
         if(el("autoAudioCapture").checked&&!recording&&!preparingRecording&&!recordStopPromise)
           startRecording().catch(error=>{
@@ -338,6 +437,7 @@
         if(finger.started&&touchSession?.touch){
           synth.touchOn(touchSession,finger.voice,point.pitch,point.x,point.y);
           captureTouchEvent("note-on",finger.mode,finger.voice,point);
+          rememberTouchMelody("note-on",finger.mode,finger.voice,point);
         }
       }else{
         const pitch=finger.kind==="pads"?finger.pitch+(point.x-finger.x)*12:point.pitch;
@@ -347,6 +447,7 @@
           const now=performance.now();
           if(!finger.lastMove||now-finger.lastMove>=55){
             captureTouchEvent("note-move",finger.mode,finger.voice,{...point,pitch});
+            rememberTouchMelody("note-move",finger.mode,finger.voice,{...point,pitch});
             finger.lastMove=now;
           }
         }
@@ -360,6 +461,7 @@
       if(finger.started&&touchSession?.touch){
         synth.touchOff(touchSession,finger.voice);
         captureTouchEvent("note-off",finger.mode,finger.voice);
+        rememberTouchMelody("note-off",finger.mode,finger.voice);
       }
     };
     for(const event of ["pointerup","pointercancel","lostpointercapture"])
@@ -724,7 +826,7 @@
   }
   function syncTransport() {
     const stop=el("liveStart");
-    const count=live?.channels.size||0;
+    const count=(live?.channels.size||0)+melodyLoops.size;
     const capturing=Boolean(recording&&!recording.stopped);
     stop.textContent="■ Stop All";
     stop.setAttribute("aria-label","Stop all playing instruments");
@@ -736,7 +838,7 @@
       :count?count+" sound"+(count===1?"":"s")+" playing":"Stopped";
     updateTouchKeep();
     for(const pad of document.querySelectorAll(".instrument")){
-      const playing=Boolean(live?.channels.has(pad.dataset.mode));
+      const playing=Boolean(live?.channels.has(pad.dataset.mode)||melodyLoops.has(pad.dataset.mode));
       pad.dataset.playing=String(playing);
       pad.setAttribute("aria-label",synth.modes.find(x=>x.id===pad.dataset.mode).title+
         (playing?", playing; double tap to open sound editor":", stopped; double tap to open sound editor"));
@@ -748,7 +850,7 @@
   }
   function updateMixHeadroom(state=live) {
     if(!state)return;
-    const count=Math.max(1,state.channels.size);
+    const count=Math.max(1,state.channels.size+melodyLoops.size);
     state.bus.gain.setTargetAtTime(0.85/Math.pow(count,0.25),state.ctx.currentTime,0.025);
   }
   function connectSession(ctx,bus,mode) {
@@ -848,6 +950,10 @@
       });
   }
   function stopChannel(mode) {
+    if(melodyLoops.has(mode)){
+      stopMelodyLoop(mode);
+      return;
+    }
     const session=live?.channels.get(mode);
     if(!session) return;
     live.channels.delete(mode);
@@ -872,6 +978,7 @@
     // Release active touch notes while JSON capture is still running.
     // The resulting note-off events must precede timeline completion.
     disposeTouchSession();
+    for(const mode of [...melodyLoops.keys()])stopMelodyLoop(mode);
     if(capturingPerformance)finishPerformance();
     try {
       if(recording||recordStopPromise) await stopRecording();
@@ -998,6 +1105,20 @@
     });
     familyContainers.get(visual.family.id).appendChild(button);
   }
+  function showActiveControl(){
+    for(const button of document.querySelectorAll(".piko-controller-tabs [data-control]"))
+      button.setAttribute("aria-pressed",String(button.dataset.control===activeControl));
+    for(const id of controlIds)
+      el(id).closest(".control").hidden=id!==activeControl;
+    updateLabels();
+  }
+  for(const button of document.querySelectorAll(".piko-controller-tabs [data-control]")){
+    button.addEventListener("click",()=>{
+      activeControl=button.dataset.control;
+      showActiveControl();
+    });
+  }
+  showActiveControl();
   for (const id of controlIds) {
     el(id).addEventListener("input",()=>{
       const before=channelSettings.get(selected)[id];
@@ -1162,6 +1283,7 @@
   window.addEventListener("pagehide",()=>{
     if(replay)clearInterval(replay.timer);
     disposeTouchSession();
+    for(const mode of [...melodyLoops.keys()])stopMelodyLoop(mode);
     for(const session of replay?.touchSessions?.values()||[])synth.dispose(session);
     if (timer!==null) clearInterval(timer);
     if (live) {for(const session of live.channels.values()) synth.dispose(session);if(host)live.bus.disconnect();else live.ctx.close().catch(()=>{});live=null;}

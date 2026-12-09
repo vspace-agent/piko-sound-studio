@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=compact-studio-ui-v1">
+<link rel="stylesheet" href="electronic-lab.css?v=melody-orchestra-editor-v1">
 <script src="electronic-acoustic-v33.js?v=integrated-v33" defer></script>
 <script src="electronic-repertoire-v33.js?v=integrated-v33" defer></script>
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
@@ -12,7 +12,7 @@
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
 <script src="electronic-performance.js?v=floating-touch-orchestra-v1" defer></script>
 <script src="electronic-klee-groups.js?v=color-only-painted-dots-v1" defer></script>
-<script src="electronic-lab.js?v=compact-studio-ui-v1" defer></script>
+<script src="electronic-lab.js?v=melody-orchestra-editor-v1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 <script>if(new URLSearchParams(location.search).has("design"))document.documentElement.classList.add("design-embedded-root");</script>
 <style>
@@ -132,13 +132,22 @@
     <label id="touchOctaveLabel">Octave <select id="touchOctave" aria-label="Playing octave">
       <option value="-12">−1</option><option value="0" selected>0</option><option value="12">+1</option>
     </select></label>
-    <button id="touchKeep" type="button">＋ Add to live Orchestra</button>
+    <button id="touchKeep" type="button">＋ Loop latest melody in Orchestra</button>
     <button id="touchStopAll" type="button" class="piko-editor-stop">■ Stop All</button>
+    <button id="touchPanic" type="button">Release Held Notes</button>
   </div>
   <p id="touchHint" class="piko-touch-hint"></p>
   <div id="touchSurface" class="piko-touch-surface" aria-label="Play notes by tapping, holding, or gliding"></div>
 <section class="piko-floating-controls" aria-label="Instrument sound controls">
   <div class="section-head"><div><div class="eyebrow">INSTRUMENT EDITOR</div><h2>Shape this sound</h2></div><button id="resetControls" class="secondary" type="button">Reset knobs</button></div>
+  <div class="piko-controller-tabs" role="group" aria-label="Choose sound control">
+    <button type="button" data-control="pitch" aria-pressed="false">Pitch</button>
+    <button type="button" data-control="character" aria-pressed="true">Character</button>
+    <button type="button" data-control="motion" aria-pressed="false">Motion</button>
+    <button type="button" data-control="space" aria-pressed="false">Space</button>
+    <button type="button" data-control="tempo" aria-pressed="false">Tempo</button>
+    <button type="button" data-control="volume" aria-pressed="false">Volume</button>
+  </div>
   <div class="control-grid">
     <label class="control"><span class="control-head"><strong>Pitch</strong><output id="pitchValue">110 Hz</output></span><input id="pitch" type="range" min="55" max="440" step="1" value="110"><small>Fundamental frequency — low to high</small></label>
     <label class="control"><span class="control-head"><strong>Character</strong><output id="characterValue">55%</output></span><input id="character" type="range" min="0" max="100" step="1" value="55"><small>Brightness, modulation, or texture</small></label>
@@ -150,8 +159,7 @@
   <p class="hint">Each instrument retains its own settings when you select another sound. In LIVE mode, moving a control changes the sound during playback.</p>
 </section>
   <div class="piko-touch-footer">
-    <button id="touchPanic" type="button">Release notes</button>
-    <span id="touchStatus" role="status">Touch a note to hear it · Orchestra addition is optional.</span>
+    <span id="touchStatus" role="status">Play a melody, then add its loop to Orchestra.</span>
   </div>
 </aside>
 
