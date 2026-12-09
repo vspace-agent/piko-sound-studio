@@ -1094,6 +1094,7 @@
   if(!colorFamilies||synth.modes.some(mode=>!colorFamilies.forInstrument(mode.id)))
     throw Error("Klee visual groups must cover every sound instrument");
   const familyContainers=new Map();
+  const familyPanels=new Map();
   for(const family of colorFamilies.groups) {
     const group=document.createElement("section");
     group.className="piko-family-block";
@@ -1105,11 +1106,34 @@
     group.appendChild(inner);
     el("instrumentGrid").appendChild(group);
     familyContainers.set(family.id,inner);
+    familyPanels.set(family.id,group);
   }
+  // Sound controls belong to the selected instrument's colored family panel.
+  // Keep the original editor inputs as the single source of sound parameters.
+  const mainSoundControls=document.createElement("section");
+  mainSoundControls.id="mainSoundControls";
+  mainSoundControls.className="piko-main-sound-controls";
+  mainSoundControls.setAttribute("aria-label","Controls for selected sound");
+  mainSoundControls.innerHTML=`
+    <div class="piko-main-controls-heading">
+      <strong id="mainControlTitle">Sound controls</strong>
+      <span id="mainControlStatus" role="status">Ready to shape sound</span>
+    </div>
+    <div class="piko-main-control-tabs" role="group" aria-label="Sound controls"></div>
+    <div id="mainControlSlider" class="piko-main-control-slider"></div>`;
+  function placeControlsInColorPanel(){
+    const visual=colorFamilies.forInstrument(selected);
+    const family=familyPanels.get(visual.family.id);
+    if(family&&mainSoundControls.parentElement!==family)
+      family.insertBefore(mainSoundControls,family.querySelector(".piko-family-grid"));
+  }
+  // Place before first selection, then move with the selected instrument.
+  placeControlsInColorPanel();
   function selectPad(mode) {
     if(selected===mode.id) return;
     disposeTouchSession();
     selected=mode.id;
+    placeControlsInColorPanel();
     showMode();
     if(!el("touchPanel").hidden)drawTouchSurface();
   }

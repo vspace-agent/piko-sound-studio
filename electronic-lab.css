@@ -659,3 +659,47 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
  .piko-main-control-slider .control{flex-wrap:wrap}
  .piko-main-control-slider .control-head{width:100%}
 }
+
+
+/* Color-panel integration: the controls are part of the selected sound family,
+   not a standalone pale adaptor or separate sound card. */
+.piko-family-block>.piko-main-sound-controls{
+  display:grid;
+  gap:6px;
+  margin:0 0 10px;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  opacity:1;
+}
+.piko-family-block>.piko-main-sound-controls[data-inactive=true]{opacity:1}
+.piko-family-block .piko-main-controls-heading{
+  gap:4px;
+  padding:0 2px;
+  color:#354b3f;
+}
+.piko-family-block #mainControlStatus{font-size:11px}
+.piko-family-block .piko-main-control-tabs{gap:4px}
+.piko-family-block .piko-main-control-tabs button{
+  min-height:32px;
+  border-color:color-mix(in srgb,var(--group-color) 45%,#769082);
+  background:color-mix(in srgb,var(--group-color) 13%,#fff);
+}
+.piko-family-block .piko-main-control-tabs button[aria-pressed=true]{
+  background:#365b42;
+  color:#fff;
+}
+.piko-family-block .piko-main-control-slider{
+  padding:6px 9px;
+  border:1px solid color-mix(in srgb,var(--group-color) 48%,#b4b1a3);
+  border-radius:8px;
+  background:color-mix(in srgb,var(--group-color) 14%,#fff);
+}
+.piko-family-block .piko-main-control-slider .control-head{min-width:115px}
+@media(max-width:600px){
+  .piko-family-block>.piko-main-sound-controls{padding:0;margin-bottom:8px}
+  .piko-family-block .piko-main-control-tabs button{min-height:31px}
+  .piko-family-block .piko-main-control-slider{padding:6px}
+}
