@@ -848,8 +848,13 @@
     const label=activeControl==="pitch"&&stringInstrument?"Tuning":
       activeControl[0].toUpperCase()+activeControl.slice(1);
     el("performanceValue").value=label+" · "+el(activeControl+"Value").value;
-    for(const pad of document.querySelectorAll(".instrument")) {
-      pad.style.setProperty("--pad-value",fraction*100+"%");
+    for(const pad of document.querySelectorAll(".instrument")){
+      const settings=channelSettings.get(pad.dataset.mode);
+      const source=el(activeControl);
+      const value=settings?.[activeControl]??Number(source.value);
+      const padFraction=(value-Number(source.min))/
+        (Number(source.max)-Number(source.min));
+      pad.style.setProperty("--pad-value",Math.max(0,Math.min(100,padFraction*100))+"%");
     }
     if(mainInput?.isConnected){
       mainInput.value=el(activeControl).value;
@@ -1054,9 +1059,7 @@
     // action must not steal selection from a newer instrument tap.
     if(!synth.modes.some(mode=>mode.id===tap.mode))return;
     if(tap.playing){
-      if(selected===tap.mode){
-        showTileEditor();
-      }
+      if(selected===tap.mode)showActiveControl();
     }else queueChannelStart(tap.mode);
   }
   async function stopLive() {
@@ -1112,9 +1115,9 @@
   // Keep the original editor inputs as the single source of sound parameters.
   const mainSoundControls=document.createElement("section");
   mainSoundControls.id="mainSoundControls";
-  mainSoundControls.className="piko-main-sound-controls piko-sound-tile-editor";
-  mainSoundControls.setAttribute("aria-label","Controls for selected sound");
-  mainSoundControls.hidden=true;
+  mainSoundControls.className="piko-main-sound-controls piko-inline-sound-controls";
+  mainSoundControls.setAttribute("aria-label","Select a controller, then slide on the selected colored sound");
+  mainSoundControls.hidden=false;
   mainSoundControls.innerHTML=`
     <div class="piko-main-controls-heading">
       <strong id="mainControlTitle">Sound controls</strong>
@@ -1123,47 +1126,14 @@
     </div>
     <div class="piko-main-control-tabs" role="group" aria-label="Sound controls"></div>
     <div id="mainControlSlider" class="piko-main-control-slider"></div>`;
-  function placeControlsInColorPanel(){
-    const visual=colorFamilies.forInstrument(selected);
-    const family=familyPanels.get(visual.family.id);
-    if(!family)return;
-    if(mainSoundControls.parentElement!==family)family.append(mainSoundControls);
-    const tile=family.querySelector('.instrument[data-mode="'+selected+'"]');
-    if(!tile)return;
-    const frame=family.getBoundingClientRect();
-    const rect=tile.getBoundingClientRect();
-    const width=Math.min(340,Math.max(230,frame.width-20));
-    const left=Math.max(8,Math.min(rect.left-frame.left,frame.width-width-8));
-    mainSoundControls.style.left=left+"px";
-    // Anchor the editor alongside the selected painted tile, never across
-    // its tap target: double-tapping the sound must remain possible.
-    const editorHeight=mainSoundControls.hidden?225:mainSoundControls.offsetHeight;
-    const below=rect.bottom-frame.top+7;
-    const above=rect.top-frame.top-editorHeight-7;
-    const top=below+editorHeight<=frame.height-8?below:above>=8?above:below;
-    mainSoundControls.style.top=top+"px";
-    mainSoundControls.style.width=width+"px";
-    mainSoundControls.style.setProperty("--tile-top",tile.style.getPropertyValue("--klee-top"));
-    mainSoundControls.style.setProperty("--tile-mid",tile.style.getPropertyValue("--klee-mid"));
-    mainSoundControls.style.setProperty("--tile-bottom",tile.style.getPropertyValue("--klee-bottom"));
-  }
-  function hideTileEditor(){
-    mainSoundControls.hidden=true;
-    mainSoundControls.dataset.open="false";
-  }
+  // The seven buttons are always visible in the existing Orchestra toolbar.
+  // The painted sound tile itself is the controller's vertical value track.
+  el("instrumentGrid").before(mainSoundControls);
+  function placeControlsInColorPanel(){}
+  function hideTileEditor(){}
   function showTileEditor(){
-    mainSoundControls.hidden=false;
-    mainSoundControls.dataset.open="true";
     showActiveControl();
-    placeControlsInColorPanel();
   }
-  // The selected sound keeps playing when its compact controls close.
-  mainSoundControls.querySelector("#tileEditorClose").addEventListener("click",hideTileEditor);
-  document.addEventListener("keydown",event=>{
-    if(event.key==="Escape"&&!mainSoundControls.hidden)hideTileEditor();
-  });
-  // Place before first selection, then move with the selected instrument.
-  placeControlsInColorPanel();
   function selectPad(mode) {
     if(selected===mode.id) return;
     disposeTouchSession();
@@ -1212,7 +1182,22 @@
       else if(live.ctx.state!=="running")gestureUnlockAudio();
     });
     button.addEventListener("pointermove",event=>{
-      if(event.pointerId===pointer&&Math.abs(event.clientY-initialY)>7)moved=true;
+      if(event.pointerId!==pointer)return;
+      if(Math.abs(event.clientY-initialY)>7)moved=true;
+      if(!moved)return;
+      // Preserve direct touch selection and use vertical movement to
+      // change the chosen controller on this instrument, live.
+      const bounds=button.getBoundingClientRect();
+      const input=el(activeControl);
+      const fraction=Math.max(0,Math.min(1,
+        (bounds.bottom-event.clientY)/Math.max(1,bounds.height)));
+      const min=Number(input.min),max=Number(input.max),step=Number(input.step)||1;
+      const next=Math.max(min,Math.min(max,
+        min+Math.round(((min+fraction*(max-min))-min)/step)*step));
+      if(input.value!==String(next)){
+        input.value=String(next);
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      }
     });
     for(const type of ["pointerup","pointercancel","lostpointercapture"]){
       button.addEventListener(type,event=>{
