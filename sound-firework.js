@@ -39,7 +39,7 @@
     }
 
     function burst(profile,frame,energy,motion,character,space){
-      const scale=Math.min(width,height)*1.65;
+      const scale=Math.min(width,height)*2.8;
       origin={
         x:.5+(random()-.5)*.12,
         y:.48+random()*.08
@@ -48,8 +48,10 @@
       const pitch=Math.max(1,frame.params.pitch||110);
       const baseHue=profile.hue+48*Math.log2(pitch/110);
       const rotation=random()*TAU;
-      const speed=scale*(.29+.27*energy)*(.8+.4*motion)
-        *Math.sqrt(profile.speed);
+      const speed=Math.min(
+        scale*(.48+.18*energy)*(.8+.4*motion)*Math.sqrt(profile.speed),
+        Math.min(width,height)*.85
+      );
       flash=.75*energy;
       for(let i=0;i<count;i++){
         let angle=i*TAU/count+rotation+(random()-.5)*.045;
@@ -83,12 +85,12 @@
           x:origin.x*width,y:origin.y*height,
           vx:Math.cos(angle)*velocity*Math.min(1.65,Math.max(1,width/height)),
           vy:Math.sin(angle)*velocity*vertical,
-          gravity:scale*(profile.form==="willow"?.19:.115),
+          gravity:Math.min(width,height)*1.65*(profile.form==="willow"?.19:.115),
           drag:profile.form==="willow"?.72:.85,
           age:0,life,band,
           hue:((baseHue+(random()-.5)*(22+character*75))%360+360)%360,
-          size:.85+random()*1.45,
-          brightness:(.45+.55*energy)*(.65+.35*spectral),
+          size:1.15+random()*1.65,
+          brightness:(.72+.28*energy)*(.8+.2*spectral),
           phase:random()*TAU,
           history:[],
           trailTime:.12+space*.32,

@@ -300,3 +300,78 @@ select,input:not([type=range]):not([type=file]) {
   border-top:1px solid rgba(205,225,230,.16);
   padding-top:6px;
 }
+
+
+/* Minimal performance workspace */
+.visual-stage {position:relative}
+#fireworkCanvas {
+  height:clamp(240px,calc(100dvh - 260px),1000px);
+}
+.visual-instruments {bottom:43px}
+#waveform,#envelopeGraph {height:48px}
+.stage-transport {padding:8px 10px}
+.stage-adsr {margin-bottom:8px}
+.stage-adsr .envelope-controls {gap:12px}
+.stage-adsr .envelope-controls .control:nth-child(n) {
+  background:transparent;
+  padding:0;
+  gap:2px;
+  border-radius:0;
+  justify-items:stretch;
+  text-align:left;
+}
+.stage-adsr .control label {font-size:.68rem}
+.stage-adsr .control output {font-size:.68rem}
+.stage-adsr .envelope-controls .control input {
+  writing-mode:horizontal-tb;
+  direction:ltr;
+  width:100%;
+  height:24px;
+  min-height:24px;
+  touch-action:pan-y;
+}
+.performance-row {
+  display:flex;
+  align-items:stretch;
+  gap:6px;
+}
+.performance-row #playbackMode {
+  width:auto;
+  min-width:0;
+  flex:0 1 32%;
+  margin:0;
+  font-size:.75rem;
+  padding:6px;
+}
+.performance-row .transport {
+  flex:1;
+  min-width:0;
+  flex-wrap:nowrap;
+  gap:6px;
+}
+.performance-row button {
+  padding:8px 10px;
+  font-size:.75rem;
+  min-height:40px;
+  white-space:nowrap;
+}
+.performance-row #audition {flex:1}
+.sr-only {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+@media(max-width:480px) {
+  .stage-adsr .envelope-controls {gap:6px}
+  .performance-row button {padding:8px 6px;font-size:.68rem}
+  .performance-row #playbackMode {font-size:.68rem}
+}
+@media(min-height:501px) {
+  body:has(.design-controls details[open]) #fireworkCanvas {
+    height:clamp(200px,calc(100dvh - 400px),650px);
+  }
+}

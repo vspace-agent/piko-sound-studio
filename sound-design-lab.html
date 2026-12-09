@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=f81f1f6c97f0">
+<link rel="stylesheet" href="sound-design-lab.css?v=099538d02610">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-synth.js?v=ec0594915d3a" defer></script>
-<script src="sound-firework.js?v=387649e4e6f3" defer></script>
+<script src="sound-firework.js?v=5559d27d86f7" defer></script>
 <script src="sound-design-lab.js?v=b821d894ec8b" defer></script>
 </head>
 <body>
@@ -49,7 +49,11 @@
       </div>
     </div>
     <div class="stage-transport">
-      <label for="playbackMode">Playback mode</label>
+      <div class="stage-adsr" role="group" aria-label="Amplitude envelope">
+        <div id="envelopeControls" class="envelope-controls"></div>
+      </div>
+      <div class="performance-row">
+      <label class="sr-only" for="playbackMode">Playback mode</label>
       <select id="playbackMode">
         <option value="single" selected>Single Sound</option>
         <option value="melody">Melody Group</option>
@@ -58,6 +62,7 @@
         <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
         <button id="latch" aria-pressed="false">Latch</button>
         <button id="stop">Stop</button>
+      </div>
       </div>
       <p id="status" role="status">Ready to audition.</p>
     </div>
@@ -73,13 +78,6 @@
       </div>
     </details>
 
-    <details class="panel envelope-panel" id="envelopePanel">
-      <summary>Amplitude envelope <span>ADSR · 4 controls</span></summary>
-      <div class="fold-content">
-        <div id="envelopeControls" class="envelope-controls"></div>
-        <p class="hint">ADSR shapes the session before reverberation. Single Sound triggers one excitation; its natural duration may be shorter than the ADSR sustain. Melody Group repeats notes on sequenced instruments. The stage shows designed gain, measured RMS and estimated audible duration above −60 dBFS, including reverberation.</p>
-      </div>
-    </details>
 
     <details class="panel preset-panel" id="presetPanel">
       <summary>Sound preset <span>Save · Load</span></summary>
