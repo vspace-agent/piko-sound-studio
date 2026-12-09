@@ -3,6 +3,17 @@
   const synth = window.ElectronicSoundEngine;
   if (!synth) throw new Error("Missing Electronic Sound Engine");
   const el = id => document.getElementById(id);
+  const host=window.parent!==window&&new URLSearchParams(location.search).has("design")
+    ?window.parent.PikoDesignHost:null;
+  const releasing=new Set();
+  function envelopeOptions(mode){
+    return host?{envelope:host.envelope(mode)}:{};
+  }
+  function releaseChannel(session){
+    if(!host||!session.mix.envelope){synth.dispose(session);return;}
+    const end=session.mix.envelope.noteOff();
+    releasing.add({session,end,tail:end+Math.max(.08,synth.spaceTail(session.params.space))+.15});
+  }
   const controlIds = ["pitch","character","motion","space","tempo","volume"];
   const defaults = {pitch:110,character:55,motion:50,space:25,tempo:108,volume:100};
   const channelSettings=new Map(synth.modes.map(mode=>[mode.id,{...defaults}]));
@@ -196,7 +207,7 @@
     }
   }
   function createTouchVoiceSession(state,mode){
-    const session=synth.createTouchSession(state.ctx,mode,{...channelSettings.get(mode)});
+    const session=synth.createTouchSession(state.ctx,mode,{...channelSettings.get(mode)},envelopeOptions(mode));
     session.mix.master.disconnect(state.ctx.destination);
     session.mix.master.connect(state.bus);
     return session;
@@ -356,7 +367,7 @@
       if(document.hidden)releaseTouchFingers();
     });
   }
-  let selected = synth.modes[0].id;
+  let selected = host?host.selected():synth.modes[0].id;
   let live = null;
   let timer = null;
   let wavURL = null;
@@ -707,6 +718,7 @@
 
     restoreSelectedControls();
     updateLabels();
+    host?.selection(selected,values());
   }
   function syncTransport() {
     const stop=el("liveStart");
@@ -741,8 +753,9 @@
     const params={...channelSettings.get(mode)};
     const notes=mode===selected&&el("useMidi").checked&&!synth.isContinuous(mode)
       ?chosenMidiNotes():null;
-    const session=notes?synth.createMidiSession(ctx,mode,params,notes,true):
-      synth.createSession(ctx,mode,params);
+    const session=notes?synth.createMidiSession(ctx,mode,params,notes,true,envelopeOptions(mode)):
+      synth.createSession(ctx,mode,params,envelopeOptions(mode));
+    session.mix.envelope?.noteOn(ctx.currentTime+.06);
     session.mix.master.disconnect(ctx.destination);
     session.mix.master.connect(bus);
     return session;
@@ -779,16 +792,23 @@
     }
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context)throw new Error("Web Audio unavailable in this browser");
-    const ctx=new Context();
+    const ctx=host?host.audio():new Context();
     const bus=ctx.createGain();
     bus.gain.value=0.7;
-    bus.connect(ctx.destination);
+    bus.connect(host?host.bus():ctx.destination);
     live={ctx,bus,channels:new Map()};
     ctx.addEventListener("statechange",()=>{
       if(live?.ctx===ctx)syncTransport();
     });
     timer=setInterval(()=>{
       if(!live||live.ctx!==ctx||ctx.state==="closed")return;
+      for(const entry of [...releasing]){
+        if(ctx.currentTime>=entry.tail){synth.dispose(entry.session);releasing.delete(entry);}
+        else if(ctx.currentTime<entry.end){
+          try{scheduleSession(entry.session,Math.min(entry.end,ctx.currentTime+.13));}
+          catch(error){synth.dispose(entry.session);releasing.delete(entry);showLiveError(error);}
+        }
+      }
       for(const [mode,session] of [...live.channels]){
         if(live?.ctx!==ctx)return;
         if(live.channels.get(mode)!==session)continue;
@@ -831,7 +851,7 @@
     live.channels.delete(mode);
     updateMixHeadroom();
     captureEvent("stop",mode);
-    synth.dispose(session);
+    releaseChannel(session);
     syncTransport();
   }
   function queueChannelToggle(mode) {
@@ -860,7 +880,9 @@
         for(const session of old.channels.values()) synth.dispose(session);
         old.channels.clear();
         await new Promise(resolve=>setTimeout(resolve,70));
-        await old.ctx.close();
+        for(const entry of releasing)synth.dispose(entry.session);
+        releasing.clear();
+        if(host)old.bus.disconnect();else await old.ctx.close();
       }
       syncTransport();
     }
@@ -992,6 +1014,7 @@
       if(before!==channelSettings.get(selected)[id])
         captureEvent("change",selected,id,channelSettings.get(selected)[id]);
       updateLabels();
+      host?.selection(selected,values());
       if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
       if(touchSession&&touchMode===selected)synth.change(touchSession,values());
     });
@@ -1004,6 +1027,7 @@
       if(previous[id]!==channelSettings.get(selected)[id])
         captureEvent("change",selected,id,channelSettings.get(selected)[id]);
     updateLabels();
+    host?.selection(selected,values());
     if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
       if(touchSession&&touchMode===selected)synth.change(touchSession,values());
   });
@@ -1149,9 +1173,31 @@
     disposeTouchSession();
     for(const session of replay?.touchSessions?.values()||[])synth.dispose(session);
     if (timer!==null) clearInterval(timer);
-    if (live) {for(const session of live.channels.values()) synth.mute(session);live.ctx.close().catch(()=>{});live=null;}
+    if (live) {for(const session of live.channels.values()) synth.dispose(session);if(host)live.bus.disconnect();else live.ctx.close().catch(()=>{});live=null;}
+    for(const entry of releasing)synth.dispose(entry.session);
+    releasing.clear();
     if (wavURL) URL.revokeObjectURL(wavURL);
   });
+  if(host){
+    window.PikoEmbeddedLab={
+      select(mode){selectPad(synth.modes.find(item=>item.id===mode));},
+      stop:stopLive,
+      changeEnvelope(mode,shape){
+        live?.channels.get(mode)?.mix.envelope?.change(shape);
+        if(touchMode===mode)touchSession?.mix.envelope?.change(shape);
+        replay?.touchSessions?.get(mode)?.mix.envelope?.change(shape);
+      },
+      snapshot(){
+        const audibleTouch=session=>session&&(session.touch.voices.size||
+          session.ctx.currentTime<(session.touch.releaseEnd||0)+Math.max(.08,synth.spaceTail(session.params.space)));
+        const session=(audibleTouch(touchSession)?touchSession:null)
+          ||[...(replay?.touchSessions?.values()||[])].find(audibleTouch)
+          ||live?.channels.get(selected)||[...(live?.channels.values()||[])].at(-1)
+          ||[...releasing].at(-1)?.session;
+        return {selected,params:values(),session,playing:Boolean(session),count:live?.channels.size||0};
+      }
+    };
+  }
   installTouchWindow();
   restoreSelectedControls();
   updateLabels();

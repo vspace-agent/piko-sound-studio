@@ -961,7 +961,7 @@
     return count;
   }
 
-  function createMidiSession(ctx,mode,params,notes,loop=true) {
+  function createMidiSession(ctx,mode,params,notes,loop=true,options={}) {
     if(isContinuous(mode)) throw new Error("Continuous generators do not trigger MIDI notes");
     if (!Array.isArray(notes) || !notes.length || notes.length>5000)
       throw new Error("Choose a nonempty MIDI instrument part (maximum 5,000 notes)");
@@ -978,7 +978,7 @@
     }
     normalized.sort((a,b)=>a.start-b.start||a.pitch-b.pitch);
     const duration=Math.max(...normalized.map(n=>n.end));
-    const s=createSession(ctx,mode,params);
+    const s=createSession(ctx,mode,params,options);
     s.repertoire=null;
     s.midi={notes:normalized,loop:Boolean(loop),duration,
       cycle:0,index:0,startAt:ctx.currentTime+0.065,finished:false};
@@ -1013,8 +1013,8 @@
   // Touch performance uses the same instrument models and master effects.
   const touchSustain=new Set(["organ","violin","cello","erhu","bamboo"]);
   const touchPluck=new Set(["harp","guitar","guzheng","balalaika","piano","kalimba","bowl","bells","mallets","drums"]);
-  function createTouchSession(ctx,mode,params) {
-    const session=createSession(ctx,mode,params);
+  function createTouchSession(ctx,mode,params,options={}) {
+    const session=createSession(ctx,mode,params,options);
     session.repertoire=null;
     session.touch={voices:new Map(),serial:0};
     if(session.continuous){
@@ -1028,7 +1028,8 @@
     const {ctx,touch,continuous}=session;
     const points=[...touch.voices.values()];
     const n=points.length;
-    continuous.output.gain.setTargetAtTime(n?0.7:0,ctx.currentTime,n?0.045:0.09);
+    const releasing=session.mix.envelope?.state==="released"&&ctx.currentTime<(touch.releaseEnd||0);
+    continuous.output.gain.setTargetAtTime(n||releasing?0.7:0,ctx.currentTime,n?0.045:0.09);
     if(!n) return;
     const x=points.reduce((sum,v)=>sum+v.x,0)/n;
     const y=points.reduce((sum,v)=>sum+v.y,0)/n;
@@ -1040,11 +1041,21 @@
     const voice=session.touch.voices.get(id);
     if(!voice) return;
     session.touch.voices.delete(id);
-    if(session.continuous){touchExpression(session);return;}
+    const envelope=session.mix.envelope;
+    const last=!session.touch.voices.size;
+    const shapedRelease=Boolean(envelope&&last&&!immediate);
+    if(last&&envelope){
+      if(immediate)envelope.stop();
+      else session.touch.releaseEnd=envelope.noteOff();
+    }
+    if(session.continuous){
+      if(!shapedRelease)touchExpression(session);
+      return;
+    }
     if(voice.oneShot&&!immediate) return;
     const now=session.ctx.currentTime;
-    const release=immediate?0.025:voice.release;
-    if(voice.output){
+    const release=immediate?0.025:shapedRelease?envelope.settings.release:voice.release;
+    if(voice.output&&!shapedRelease){
       voice.output.gain.cancelScheduledValues(now);
       voice.output.gain.setTargetAtTime(0,now,release/4);
     }
@@ -1068,6 +1079,7 @@
       sources:[],output:null,oneShot:touchPluck.has(mode),
       release:mode==="cello"?0.42:touchSustain.has(mode)?0.22:0.08};
     touch.voices.set(id,voice);
+    if(touch.voices.size===1)session.mix.envelope?.noteOn();
     if(session.continuous){touchExpression(session);return voice;}
     const at=ctx.currentTime+0.008;
     const sustained=touchSustain.has(mode);
@@ -1118,6 +1130,11 @@
   function touchAllOff(session) {
     if(!session?.touch) return;
     for(const id of [...session.touch.voices.keys()]) touchOff(session,id,true);
+    if(session.mix.envelope){
+      session.mix.envelope.stop();
+      session.touch.releaseEnd=0;
+      if(session.continuous)touchExpression(session);
+    }
   }
   function change(session,params) {
     session.params=controls(params);

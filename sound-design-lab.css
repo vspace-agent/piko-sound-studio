@@ -387,36 +387,20 @@ select,input:not([type=range]):not([type=file]) {
   color:var(--accent);
 }
 
-/* Floating V33 sound selection, using the existing Klee pigment palette. */
+
 #selectSound {min-width:0;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #soundPicker {
-  box-sizing:border-box;width:min(760px,94vw);max-height:88dvh;
-  overflow:auto;padding:16px;border:1px solid #6d8073;
-  border-radius:14px;background:#faf8f1;color:#26352f;
-  box-shadow:0 20px 70px #0007;
+  position:fixed;inset:12px 12px auto auto;margin:0;
+  box-sizing:border-box;width:min(760px,94vw);height:min(72dvh,720px);
+  padding:10px;border:1px solid #6d8073;border-radius:12px;
+  background:#faf8f1;color:#26352f;box-shadow:0 12px 45px #0006;z-index:100;
 }
-#soundPicker::backdrop {background:#14251e88}
-.picker-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
-.picker-heading h2 {margin:0;font-size:1.2rem}
-#soundPickerGroups h3 {margin:14px 0 7px;font-size:.85rem}
-.sound-picker-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
-#soundPicker .sound-picker-pad {
-  display:flex;align-items:flex-end;justify-content:center;
-  min-width:0;min-height:64px;aspect-ratio:1.35;
-  padding:6px 3px;border:1px solid #61584d;border-top:4px solid var(--family-color);
-  border-radius:5px;color:white;font-size:12px;line-height:1.15;
-  overflow-wrap:anywhere;white-space:normal;
-  text-shadow:0 1px 3px #201c1c,0 0 7px #201c1c;
-  background:
-    radial-gradient(circle 2px at 5px 6px,var(--mark-ink) 0 57%,transparent 73%) 0 0/13px 13px,
-    radial-gradient(circle 2px at 9px 10px,var(--mark-warm) 0 57%,transparent 73%) 0 0/26px 26px,
-    linear-gradient(to bottom,var(--klee-top),var(--klee-mid) 53%,var(--klee-bottom));
-}
-#soundPicker .sound-picker-pad[aria-pressed=true] {outline:3px solid #26352f;outline-offset:1px}
+#soundPicker[open]{display:flex;flex-direction:column;gap:8px}
+.picker-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.picker-heading h2{margin:0;font-size:1.1rem}
+#electronicLabFrame{display:block;width:100%;flex:1;min-height:0;border:0;border-radius:6px;background:#faf8f1}
 @media(max-width:600px){
-  .performance-row {flex-wrap:wrap}
-  #selectSound {max-width:none;flex:1 1 100%}
-  #soundPicker {padding:10px}
-  .sound-picker-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-  #soundPicker .sound-picker-pad {font-size:10px;min-height:54px}
+  .performance-row{flex-wrap:wrap}
+  #selectSound{max-width:none;flex:1 1 100%}
+  #soundPicker{inset:6px 6px auto auto;width:calc(100vw - 12px);height:65dvh}
 }

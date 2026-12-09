@@ -124,7 +124,9 @@
         }
         if(isEnvelope){
           shape[key]=value;
-          if(active)active.session.mix.envelope.change(shape);
+          instrumentEnvelopes.set(instrument,{...shape});
+          embedded()?.changeEnvelope(instrument,shape);
+          if(active&&active.session.mode===instrument)active.session.mix.envelope.change(shape);
         }else{
           source[key]=value;
           if(active)engine.change(active.session,source);
@@ -197,7 +199,9 @@
     const ticket=++generation;
     pending=true;
     try{
-      await ensureAudio();
+      const audioReady=ensureAudio();
+      await embedded()?.stop();
+      await audioReady;
       if(ticket!==generation||(!held&&!latched))return;
       // A measured audition must contain only one sound.
       // Finish the previous measurement before starting another.
@@ -250,6 +254,10 @@
   }
 
   function stopAll(){
+    embedded()?.stop().catch(error=>status(error.message));
+    stopAudition();
+  }
+  function stopAudition(){
     finishMeasurement(true);
     generation++;
     pending=false;
@@ -307,70 +315,41 @@
 
   const picker=$("soundPicker");
   const pickerButton=$("selectSound");
-  const colorFamilies=window.PikoColorFamilies;
-  const soundPads=new Map();
-  function updateSoundSelection(){
-    const mode=engine.modes.find(item=>item.id===instrument);
-    pickerButton.textContent="Select Sound · "+mode.title.replace(/^\d+ · /,"");
-    for(const [id,pad] of soundPads)
-      pad.setAttribute("aria-pressed",String(id===instrument));
-  }
-  for(const family of colorFamilies.groups){
-    const section=document.createElement("section");
-    const heading=document.createElement("h3");
-    heading.textContent=family.name;
-    heading.style.color=family.color;
-    const grid=document.createElement("div");
-    grid.className="sound-picker-grid";
-    for(const id of family.instruments){
-      const mode=engine.modes.find(item=>item.id===id);
-      if(!mode)throw Error("Missing V33 sound: "+id);
-      const visual=colorFamilies.forInstrument(id);
-      const pad=document.createElement("button");
-      pad.type="button";
-      pad.className="sound-picker-pad";
-      pad.dataset.mode=id;
-      pad.textContent=mode.title.replace(/^\d+ · /,"");
-      pad.title=mode.description;
-      for(const [key,value] of Object.entries({
-        "--family-color":family.color,
-        "--klee-top":visual.colors[0],
-        "--klee-mid":visual.colors[1],
-        "--klee-bottom":visual.colors[2],
-        "--mark-ink":visual.texture.ink,
-        "--mark-warm":visual.texture.warm
-      }))pad.style.setProperty(key,value);
-      pad.addEventListener("click",()=>{
-        if(instrument!==id){
-          stopAll();
-          instrument=id;
-          measurement=null;
-          $("measuredDuration").textContent="Not measured";
-          drawEnvelope();
-          updateSoundSelection();
-          status("Selected · "+pad.textContent);
-        }
-        picker.close();
-      });
-      soundPads.set(id,pad);
-      grid.appendChild(pad);
+  const frame=$("electronicLabFrame");
+  const instrumentEnvelopes=new Map(engine.modes.map(mode=>[mode.id,{...envelopes.defaults}]));
+  const embedded=()=>frame.contentWindow?.PikoEmbeddedLab;
+  window.PikoDesignHost={
+    selected:()=>instrument,
+    envelope:mode=>({...instrumentEnvelopes.get(mode)}),
+    audio(){
+      if(active||pending||voices.size)stopAudition();
+      ensureAudio().catch(error=>status(error.message));
+      return ctx;
+    },
+    bus:()=>bus,
+    selection(mode,params){
+      if(instrument!==mode){
+        finishMeasurement(true);
+        measurement=null;
+        $("measuredDuration").textContent="Not measured";
+      }
+      instrument=mode;
+      shape={...instrumentEnvelopes.get(mode)};
+      source={...params};
+      pickerButton.textContent="Electronic Sound Lab · "+engine.modes.find(item=>item.id===mode).title;
+      syncControls();
     }
-    section.append(heading,grid);
-    $("soundPickerGroups").appendChild(section);
-  }
-  updateSoundSelection();
+  };
   pickerButton.addEventListener("click",()=>{
-    picker.showModal();
-    soundPads.get(instrument).focus();
+    if(!frame.getAttribute("src"))frame.src="electronic-sound-lab.html?design=1";
+    if(!picker.open)picker.show();
+    pickerButton.setAttribute("aria-expanded","true");
   });
   $("closeSoundPicker").addEventListener("click",()=>picker.close());
-  picker.addEventListener("click",event=>{
-    if(event.target!==picker)return;
-    const rect=picker.getBoundingClientRect();
-    if(event.clientX<rect.left||event.clientX>rect.right||
-       event.clientY<rect.top||event.clientY>rect.bottom)picker.close();
+  picker.addEventListener("close",()=>{
+    pickerButton.setAttribute("aria-expanded","false");
+    pickerButton.focus();
   });
-  picker.addEventListener("close",()=>pickerButton.focus());
 
   $("playbackMode").addEventListener("click",()=>{
     const button=$("playbackMode");
@@ -573,14 +552,22 @@
       $("phase").textContent="Ready";
     }
 
+    const external=embedded()?.snapshot();
+    const externalSession=external?.session;
+    if(externalSession&&!active){
+      $("phase").textContent=externalSession.mix.envelope?.phaseAt()||"Playing";
+      $("measuredDuration").textContent="Live orchestra · mixed signal";
+    }else if($("measuredDuration").textContent==="Live orchestra · mixed signal"){
+      $("measuredDuration").textContent="Not measured";
+    }
     const visualVoice=active||[...voices].at(-1)||null;
-    const visualMode=visualVoice?.session.mode||instrument;
+    const visualMode=externalSession?.mode||visualVoice?.session.mode||instrument;
     const speciesName=firework.render({
       mode:visualMode,
-      params:visualVoice?.session.params||source,
-      voice:visualVoice,
-      singleSound:visualVoice?.session.singleSound??($("playbackMode").value==="single"),
-      running:Boolean(visualVoice&&ctx?.state==="running"),
+      params:externalSession?.params||visualVoice?.session.params||source,
+      voice:externalSession||visualVoice,
+      singleSound:externalSession?false:visualVoice?.session.singleSound??($("playbackMode").value==="single"),
+      running:Boolean((externalSession||visualVoice)&&ctx?.state==="running"),
       time:ctx?.currentTime||0,
       age:visualVoice?Math.max(0,ctx.currentTime-visualVoice.started):0,
       rms:visualRms,
