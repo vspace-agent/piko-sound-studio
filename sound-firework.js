@@ -24,88 +24,78 @@
     bamboo:    {name:"Jade Ribbons",hue:105,form:"ribbons",speed:.65,count:180}
   });
 
+
   function create(canvas){
     const g=canvas.getContext("2d");
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-    let width=0,height=0,mode=null,particles=[],lastTime=null,light=0;
-    let lastVoice=null,frameCount=0;
-    let seed=1;
+    let width=0,height=0,mode=null,particles=[],lastTime=null;
+    let lastVoice=null,frameCount=0,seed=1;
+    let clock=0,nextBurst=0,previousEnergy=0,flash=0;
+    let origin={x:.5,y:.43};
 
     function random(){
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       return seed/4294967296;
     }
 
-    function reset(id){
-      mode=id;
-      seed=Array.from(id).reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0),123)>>>0;
-      const profile=species[id]||species.organ;
-      particles=Array.from({length:profile.count*2},(_,i)=>({
-        a:i*2.3999632297,
-        r:.18+.82*random(),
-        z:random(),
-        phase:random()*TAU,
-        size:.55+random()*1.5,
-        band:i%12,
-        x:null,y:null
-      }));
-      light=0;
-      lastTime=null;
-      g.clearRect(0,0,canvas.width,canvas.height);
-    }
-
-    function position(p,i,form,t,motion,character,beat){
-      const a=p.a;
-      const r=p.r;
-      const spin=t*(.15+motion*.8);
-      const wave=Math.sin(t*2+p.phase);
-      const petal=Math.cos(a*6);
-      switch(form){
-        case "sphere":
-          return [Math.cos(a)*r*(.8+.15*beat),Math.sin(a)*r*(.8+.15*beat)];
-        case "zigzag":
-          return [Math.cos(a)*r+.14*Math.sin(t*7+p.band),Math.sin(a)*r+.18*Math.sign(Math.sin(t*5+p.phase))];
-        case "star":
-          return [Math.cos(a)*r*(.55+.45*Math.abs(Math.cos(a*5))),Math.sin(a)*r*(.55+.45*Math.abs(Math.cos(a*5)))];
-        case "nebula":
-          return [Math.cos(a+spin*.3)*r*1.2,Math.sin(a+spin*.3)*r*.55+.12*wave];
-        case "rings":{
-          const ring=.22+(i%4)*.22;
-          return [Math.cos(a+spin)*ring*(.8+.2*beat),Math.sin(a+spin)*ring*(.8+.2*beat)];
+    function burst(profile,frame,energy,motion,character,space){
+      const scale=Math.min(width,height);
+      origin={
+        x:.5+(random()-.5)*.24,
+        y:.34+random()*.16
+      };
+      const count=Math.round(profile.count*(.65+.65*energy));
+      const pitch=Math.max(1,frame.params.pitch||110);
+      const baseHue=profile.hue+48*Math.log2(pitch/110);
+      const rotation=random()*TAU;
+      const speed=scale*(.29+.27*energy)*(.8+.4*motion)
+        *Math.sqrt(profile.speed);
+      flash=.75*energy;
+      for(let i=0;i<count;i++){
+        let angle=i*TAU/count+rotation+(random()-.5)*.045;
+        let radius=.28+.72*Math.sqrt(random());
+        let vertical=1;
+        switch(profile.form){
+          case "sphere": radius=.65+.35*random(); break;
+          case "star": radius*=.48+.52*Math.abs(Math.cos(angle*5)); break;
+          case "petals": radius*=.64+.36*Math.cos(angle*6); break;
+          case "rings": radius=.4+(i%3)*.29; break;
+          case "halo": radius=.92+.08*random(); break;
+          case "columns": angle=Math.PI*1.5+(random()-.5)*1.5; break;
+          case "willow": angle=Math.PI*1.5+(random()-.5)*2.5; break;
+          case "branches": angle=Math.round(angle/TAU*8)*TAU/8+(random()-.5)*.13; break;
+          case "spiral": angle+=radius*2.7; break;
+          case "orbit": vertical=.48; break;
+          case "nebula": vertical=.68; break;
+          case "waves": vertical=.48+.22*Math.sin(angle*3); break;
+          case "wind": angle=(random()-.5)*1.8; break;
+          case "ribbons": angle+=Math.sin(radius*9)*.3; break;
+          case "zigzag": angle=Math.round(angle*4)/4; break;
+          case "shards": radius=.45+.55*random(); break;
+          case "mist": radius*=.78; break;
         }
-        case "shards":
-          return [Math.round(Math.cos(a)*r*8)/8+.1*wave,Math.round(Math.sin(a)*r*8)/8];
-        case "petals":
-          return [Math.cos(a)*r*(.7+.3*petal),Math.sin(a)*r*(.7+.3*petal)];
-        case "waves":
-          return [(p.z-.5)*2,Math.sin(p.z*TAU*1.5-t*1.8+p.band*.28)*.28+(p.band-5.5)*.09];
-        case "wind":
-          return [((p.z+t*.12)%1-.5)*2.3,Math.sin(p.z*5+t+p.band*.3)*.28+(p.band-5.5)*.065];
-        case "spiral":{
-          const angle=p.band%3*TAU/3+r*5+spin;
-          return [Math.cos(angle)*r,Math.sin(angle)*r];
-        }
-        case "branches":{
-          const angle=Math.floor(p.z*7)*TAU/7+Math.sin(r*8+t)*.22;
-          return [Math.cos(angle)*r,Math.sin(angle)*r];
-        }
-        case "mist":
-          return [Math.cos(a+spin*.15)*r*1.15+.12*wave,Math.sin(a)*r*.65+.12*Math.cos(t+p.phase)];
-        case "orbit":
-          return [Math.cos(a+spin/(.35+r))*r*1.2,Math.sin(a+spin/(.35+r))*r*.48];
-        case "halo":
-          return [Math.cos(a+spin)*(.72+.18*wave),Math.sin(a+spin)*(.72+.18*wave)];
-        case "columns":
-          return [(p.band-5.5)*.155+.035*Math.sin(p.phase+t),-.9+p.z*1.8];
-        case "willow":
-          return [Math.cos(a)*r*(.4+.6*p.z),-.65+p.z*1.5+.18*wave];
-        case "crackle":
-          return [Math.cos(a)*r*(.55+.45*beat),Math.sin(a)*r*(.55+.45*beat)];
-        case "ribbons":
-          return [(p.z-.5)*1.8,Math.sin(p.z*7-t+p.band*.36)*.38+(p.band-5.5)*.045];
-        default:
-          return [Math.cos(a)*r,Math.sin(a)*r];
+        const band=i%12;
+        const spectral=clamp(frame.bands?.[band]||0);
+        const velocity=speed*radius*(.75+.25*spectral);
+        const life=(1.35+random()*1.25+space*.8)
+          *(profile.form==="willow"?1.35:1);
+        particles.push({
+          x:origin.x*width,y:origin.y*height,
+          vx:Math.cos(angle)*velocity,
+          vy:Math.sin(angle)*velocity*vertical,
+          gravity:scale*(profile.form==="willow"?.19:.115),
+          drag:profile.form==="willow"?.72:.85,
+          age:0,life,band,
+          hue:((baseHue+(random()-.5)*(22+character*75))%360+360)%360,
+          size:.55+random()*1.05,
+          brightness:(.45+.55*energy)*(.65+.35*spectral),
+          phase:random()*TAU,
+          history:[],
+          trailTime:.12+space*.32,
+          crackle:profile.form==="crackle"||profile.form==="shards"
+        });
       }
+      if(particles.length>1800)particles.splice(0,particles.length-1800);
     }
 
     function render(frame){
@@ -114,90 +104,124 @@
       const dpr=Math.min(2,window.devicePixelRatio||1);
       const w=Math.max(1,Math.round(rect.width*dpr));
       const h=Math.max(1,Math.round(rect.height*dpr));
+      const now=performance.now()/1000;
+      const dt=lastTime===null?1/60:clamp(now-lastTime,0,.05);
+      lastTime=now;
+      clock+=dt;
+
       if(w!==width||h!==height){
-        width=w;height=h;
-        canvas.width=w;canvas.height=h;
-        mode=null;
+        const sx=width?w/width:1,sy=height?h/height:1;
+        for(const p of particles){
+          p.x*=sx;p.y*=sy;p.vx*=sx;p.vy*=sy;
+          p.gravity*=sy;
+          for(const q of p.history){q.x*=sx;q.y*=sy;}
+        }
+        width=w;height=h;canvas.width=w;canvas.height=h;
       }
+
       if(mode!==frame.mode||lastVoice!==frame.voice){
-        reset(frame.mode);
+        if(frame.voice||mode!==frame.mode){
+          nextBurst=clock;
+          previousEnergy=0;
+        }
+        mode=frame.mode;
         lastVoice=frame.voice;
       }
 
-      const p=frame.params;
-      const motion=clamp(p.motion/100);
-      const character=clamp(p.character/100);
-      const space=clamp(p.space/100);
-      const rms=Math.max(0,frame.rms||0);
-      const db=20*Math.log10(Math.max(1e-8,rms));
-      const target=frame.running?clamp((db+60)/45):0;
-      const dt=lastTime===null?1/60:clamp(frame.time-lastTime,0,.1);
-      lastTime=frame.time;
-      light=target;
-      const t=reduced.matches?0:Math.max(0,frame.age||0)*profile.speed*(.35+motion*1.3);
-      const beat=.5+.5*Math.sin(t*TAU*p.tempo/60);
-      const hueShift=48*Math.log2(p.pitch/110);
-      const trail=reduced.matches?1:1-Math.exp(-Math.max(dt,1/120)/(.06+space*.48));
-      g.setTransform(1,0,0,1,0,0);
-      g.fillStyle=`rgba(5,9,20,${frame.running?Math.max(.06,trail):1})`;
-      g.fillRect(0,0,width,height);
+      const params=frame.params;
+      const motion=clamp(params.motion/100);
+      const character=clamp(params.character/100);
+      const space=clamp(params.space/100);
+      const db=20*Math.log10(Math.max(1e-8,frame.rms||0));
+      const energy=frame.running?clamp((db+60)/45):0;
+      const onset=energy-previousEnergy>.12;
+      const interval=clamp(60/Math.max(30,params.tempo||120)*2,.65,2.5)
+        *(1.3-.5*motion);
 
-      if(light>.001){
-        const scale=Math.min(width*.39,height*.42)*(.55+.35*light+.10*space);
-        const expansion=.35+.65*(1-Math.exp(-Math.max(0,frame.age)*3));
-        g.globalCompositeOperation="lighter";
-        for(let i=0;i<particles.length;i++){
-          const particle=particles[i];
-          const [px,py]=position(particle,i,profile.form,t,motion,character,beat);
-          const x=width*.5+px*scale*expansion;
-          const y=height*.43+py*scale*expansion*.82;
-          const band=frame.bands?.[particle.band]||0;
-          const intensity=clamp(light*(.48+.52*band)*(.8+.2*Math.sin(particle.phase+t*3)));
-          const hue=((profile.hue+hueShift+(particle.z-.5)*(12+character*65))%360+360)%360;
-          const size=(particle.size*.45+character*.35)*dpr*(.65+light*.7);
-          g.strokeStyle=`hsla(${hue},28%,82%,${intensity*.48})`;
-          g.fillStyle=`hsla(${hue},42%,88%,${intensity})`;
-          g.lineWidth=Math.max(.45*dpr,size*.38);
-          if(!reduced.matches){
-            const span=.08+space*.42+motion*.14;
-            g.beginPath();
-            g.moveTo(x,y);
-            for(let k=1;k<=7;k++){
-              const u=k/7;
-              const [qx,qy]=position(particle,i,profile.form,t-u*span,motion,character,beat);
-              const radial=1-u*(.12+particle.z*.38);
-              const twist=u*(particle.z-.5)*(.15+motion*.45);
-              const fx=(qx*Math.cos(twist)-qy*Math.sin(twist))*radial;
-              const fy=(qx*Math.sin(twist)+qy*Math.cos(twist))*radial;
-              g.lineTo(width*.5+fx*scale*expansion,height*.43+fy*scale*expansion*.82);
-            }
-            g.stroke();
-          }
-          if(particle.x!==null&&!reduced.matches&&space>.05){
-            g.beginPath();
-            g.moveTo(particle.x,particle.y);
-            g.lineTo(x,y);
-            g.stroke();
-          }
-          g.beginPath();
-          if(profile.form==="shards"||profile.form==="crackle"){
-            g.rect(x-size,y-size,size*2,size*2);
-          }else{
-            g.arc(x,y,size,0,TAU);
-          }
-          g.fill();
-          particle.x=x;particle.y=y;
-        }
-        g.globalCompositeOperation="source-over";
-      }else{
-        for(const particle of particles){particle.x=null;particle.y=null;}
+      if(energy>.035&&(clock>=nextBurst||
+        (onset&&clock>=nextBurst-interval*.35))){
+        burst(profile,frame,energy,motion,character,space);
+        nextBurst=clock+interval*(1.15-.3*energy);
+      }
+      previousEnergy=energy;
+      flash*=Math.exp(-dt*12);
+
+      g.setTransform(1,0,0,1,0,0);
+      g.globalCompositeOperation="source-over";
+      g.fillStyle="#050914";
+      g.fillRect(0,0,width,height);
+      g.globalCompositeOperation="lighter";
+
+      if(flash>.005&&!reduced.matches){
+        const x=origin.x*width,y=origin.y*height;
+        const radius=Math.min(width,height)*.13;
+        const glow=g.createRadialGradient(x,y,0,x,y,radius);
+        glow.addColorStop(0,`rgba(255,244,208,${flash})`);
+        glow.addColorStop(.15,`rgba(255,192,85,${flash*.38})`);
+        glow.addColorStop(1,"rgba(255,160,40,0)");
+        g.fillStyle=glow;
+        g.fillRect(x-radius,y-radius,radius*2,radius*2);
       }
 
+      for(const p of particles){
+        p.age+=dt;
+        if(p.age>=p.life)continue;
+        const decay=Math.exp(-p.drag*dt);
+        p.vx*=decay;
+        p.vy=p.vy*decay+p.gravity*dt;
+        p.x+=p.vx*dt;
+        p.y+=p.vy*dt;
+        const remaining=1-p.age/p.life;
+        const spectral=clamp(frame.bands?.[p.band]||0);
+        const flicker=.8+.2*Math.sin(p.phase+p.age*(p.crackle?65:14));
+        const alpha=clamp(Math.pow(remaining,.85)*p.brightness
+          *flicker*(.8+.2*spectral));
+        const size=p.size*dpr*(.5+.5*remaining);
+        const x=p.x,y=p.y;
+
+        if(!reduced.matches){
+          if(!p.history.length||clock-p.history[0].t>=1/60){
+            p.history.unshift({x,y,t:clock});
+          }
+          while(p.history.length&&clock-p.history.at(-1).t>p.trailTime){
+            p.history.pop();
+          }
+          let from={x,y};
+          for(let k=0;k<p.history.length;k++){
+            const q=p.history[k];
+            const fade=Math.pow(clamp(1-(clock-q.t)/p.trailTime),1.6);
+            g.strokeStyle=`hsla(${p.hue},95%,58%,${alpha*fade*.75})`;
+            g.lineWidth=Math.max(.35*dpr,size*fade*1.5);
+            g.beginPath();
+            g.moveTo(from.x,from.y);
+            g.lineTo(q.x,q.y);
+            g.stroke();
+            from=q;
+          }
+        }
+
+        g.fillStyle=`hsla(${p.hue},100%,52%,${alpha*.12})`;
+        g.beginPath();
+        g.arc(x,y,size*3.1,0,TAU);
+        g.fill();
+        g.fillStyle=`hsla(${p.hue},95%,72%,${alpha})`;
+        g.beginPath();
+        g.arc(x,y,size,0,TAU);
+        g.fill();
+        g.fillStyle=`rgba(255,249,230,${alpha*.85})`;
+        g.beginPath();
+        g.arc(x,y,size*.48,0,TAU);
+        g.fill();
+      }
+
+      particles=particles.filter(p=>p.age<p.life);
+      g.globalCompositeOperation="source-over";
       frameCount++;
       canvas.dataset.species=frame.mode;
       canvas.dataset.form=profile.form;
-      canvas.dataset.luminosity=light.toFixed(4);
+      canvas.dataset.luminosity=energy.toFixed(4);
       canvas.dataset.frame=String(frameCount);
+      canvas.dataset.particles=String(particles.length);
       return profile.name;
     }
 
