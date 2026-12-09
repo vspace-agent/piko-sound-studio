@@ -293,3 +293,19 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
   .performance-console .mode-explanation {margin:5px 0;font-size:11px;line-height:1.25;}
   .performance-console>.hint {font-size:11px;margin:5px 0;}
 }
+
+
+/* Three source-painting palettes: closely spaced irregular pigment rings.
+   Preserve six-column iPhone sizing and the playing/selected indicators. */
+.chromatic-grid .instrument,
+.chromatic-grid .instrument:hover,
+.chromatic-grid .instrument[aria-pressed=true] {
+  background:
+    radial-gradient(ellipse 2.5px 3px at 5px 7px, transparent 38%, #302e2960 54%, transparent 76%) 0 0/14px 14px,
+    radial-gradient(ellipse 2px 2.5px at 9px 5px, transparent 38%, #faf6e390 57%, transparent 80%) 0 0/17px 17px,
+    linear-gradient(148deg,transparent 0 37%,#fff7e327 37% 40%,transparent 40% 100%),
+    linear-gradient(to bottom,var(--klee-top),var(--klee-mid) 53%,var(--klee-bottom));
+}
+.chromatic-grid .instrument strong {
+  text-shadow:0 1px 3px #201c1c,0 0 7px #201c1c;
+}
