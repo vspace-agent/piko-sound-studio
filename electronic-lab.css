@@ -295,36 +295,20 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
 }
 
 
-/* Each pad has its own mark density, ring shape, stagger, warm pigment flecks
-   and compositional line position, drawn from its section of the painting. */
+/* Identical round-dot geometry on all 36 panels; pigment colors vary.
+   No diagonal paint lines. */
 .chromatic-grid .instrument,
 .chromatic-grid .instrument:hover,
 .chromatic-grid .instrument[aria-pressed=true] {
   background:
     radial-gradient(
-      ellipse var(--mark-width) var(--mark-height)
-      at var(--mark-offset-x) var(--mark-offset-y),
-      transparent 29%,var(--mark-ink) 42% 65%,transparent 80%
-    ) 0 0/var(--mark-spacing-x) var(--mark-spacing-y),
+      circle 2px at 5px 6px,
+      var(--mark-ink) 0 57%,transparent 73%
+    ) 0 0/13px 13px,
     radial-gradient(
-      ellipse var(--warm-mark-width) var(--warm-mark-height)
-      at 8px 10px,
-      transparent 10%,var(--mark-warm) 29% 67%,transparent 84%
-    ) 0 0/calc(var(--mark-spacing-x) * 2.4) calc(var(--mark-spacing-y) * 2.2),
-    linear-gradient(
-      var(--paint-line-angle),
-      transparent 0 var(--paint-line-split),
-      #fff9e040 var(--paint-line-split),
-      #fff9e040 calc(var(--paint-line-split) + 2.5%),
-      transparent calc(var(--paint-line-split) + 2.5%) 100%
-    ),
-    linear-gradient(
-      calc(var(--paint-line-angle) + 90deg),
-      transparent 0 var(--paint-line-shift),
-      #413c3030 var(--paint-line-shift),
-      #413c3030 calc(var(--paint-line-shift) + 1.6%),
-      transparent calc(var(--paint-line-shift) + 1.6%) 100%
-    ),
+      circle 2px at 9px 10px,
+      var(--mark-warm) 0 57%,transparent 73%
+    ) 0 0/26px 26px,
     linear-gradient(to bottom,var(--klee-top),var(--klee-mid) 53%,var(--klee-bottom));
 }
 .chromatic-grid .instrument strong {
