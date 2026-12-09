@@ -89,7 +89,7 @@
     }
   }
 
-  const instrument="organ";
+  let instrument="organ";
 
   function status(text){$("status").textContent=text;}
 
@@ -181,10 +181,10 @@
     const end=session.mix.envelope.noteOff();
     voice.releaseEnd=end;
     if(measurement?.voice===voice)measurement.releaseAt=ctx.currentTime;
-    voice.tailEnd=end+session.mix.roomDuration+0.15;
+    voice.tailEnd=end+Math.max(0.08,engine.spaceTail(session.params.space))+0.15;
 
     // Continue the existing event sequence during the release phase.
-    // Stop excitation at zero amplitude, retaining the convolution tail.
+    // Stop excitation at zero amplitude, retaining the reverberation tail.
     for(const node of session.continuous?.sources||[]){
       try{node.stop(end);}catch(_){}
     }
@@ -304,6 +304,73 @@
   });
 
   $("stop").addEventListener("click",stopAll);
+
+  const picker=$("soundPicker");
+  const pickerButton=$("selectSound");
+  const colorFamilies=window.PikoColorFamilies;
+  const soundPads=new Map();
+  function updateSoundSelection(){
+    const mode=engine.modes.find(item=>item.id===instrument);
+    pickerButton.textContent="Select Sound · "+mode.title.replace(/^\d+ · /,"");
+    for(const [id,pad] of soundPads)
+      pad.setAttribute("aria-pressed",String(id===instrument));
+  }
+  for(const family of colorFamilies.groups){
+    const section=document.createElement("section");
+    const heading=document.createElement("h3");
+    heading.textContent=family.name;
+    heading.style.color=family.color;
+    const grid=document.createElement("div");
+    grid.className="sound-picker-grid";
+    for(const id of family.instruments){
+      const mode=engine.modes.find(item=>item.id===id);
+      if(!mode)throw Error("Missing V33 sound: "+id);
+      const visual=colorFamilies.forInstrument(id);
+      const pad=document.createElement("button");
+      pad.type="button";
+      pad.className="sound-picker-pad";
+      pad.dataset.mode=id;
+      pad.textContent=mode.title.replace(/^\d+ · /,"");
+      pad.title=mode.description;
+      for(const [key,value] of Object.entries({
+        "--family-color":family.color,
+        "--klee-top":visual.colors[0],
+        "--klee-mid":visual.colors[1],
+        "--klee-bottom":visual.colors[2],
+        "--mark-ink":visual.texture.ink,
+        "--mark-warm":visual.texture.warm
+      }))pad.style.setProperty(key,value);
+      pad.addEventListener("click",()=>{
+        if(instrument!==id){
+          stopAll();
+          instrument=id;
+          measurement=null;
+          $("measuredDuration").textContent="Not measured";
+          drawEnvelope();
+          updateSoundSelection();
+          status("Selected · "+pad.textContent);
+        }
+        picker.close();
+      });
+      soundPads.set(id,pad);
+      grid.appendChild(pad);
+    }
+    section.append(heading,grid);
+    $("soundPickerGroups").appendChild(section);
+  }
+  updateSoundSelection();
+  pickerButton.addEventListener("click",()=>{
+    picker.showModal();
+    soundPads.get(instrument).focus();
+  });
+  $("closeSoundPicker").addEventListener("click",()=>picker.close());
+  picker.addEventListener("click",event=>{
+    if(event.target!==picker)return;
+    const rect=picker.getBoundingClientRect();
+    if(event.clientX<rect.left||event.clientX>rect.right||
+       event.clientY<rect.top||event.clientY>rect.bottom)picker.close();
+  });
+  picker.addEventListener("close",()=>pickerButton.focus());
 
   $("playbackMode").addEventListener("click",()=>{
     const button=$("playbackMode");

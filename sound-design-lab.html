@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=dc42d329b898">
+<link rel="stylesheet" href="sound-design-lab.css?v=57aebb4d0210">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
-<script src="electronic-synth.js?v=ec0594915d3a" defer></script>
+<script src="electronic-acoustic-v33.js?v=4106870c7739" defer></script>
+<script src="electronic-repertoire-v33.js?v=7e62c51d3d57" defer></script>
+<script src="electronic-synth-v33.js?v=5b490732f71f" defer></script>
+<script src="electronic-klee-groups.js?v=9ff65257841a" defer></script>
 <script src="sound-firework.js?v=74aca9464008" defer></script>
-<script src="sound-design-lab.js?v=144e2cd96e95" defer></script>
+<script src="sound-design-lab.js?v=b9afbc88a6ae" defer></script>
 </head>
 <body>
 <nav class="piko-nav" aria-label="Studio navigation">
@@ -53,6 +56,7 @@
         <div id="envelopeControls" class="envelope-controls"></div>
       </div>
       <div class="performance-row">
+      <button id="selectSound" type="button" aria-haspopup="dialog">Select Sound · Organ</button>
       <button id="playbackMode" type="button" value="single" aria-label="Playback mode: Single Sound. Switch to Group Sound">Single Sound</button>
       <div class="transport">
         <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
@@ -64,5 +68,12 @@
     </div>
   </section>
 </main>
+<dialog id="soundPicker" aria-labelledby="soundPickerTitle">
+  <div class="picker-heading">
+    <h2 id="soundPickerTitle">Select Sound</h2>
+    <button id="closeSoundPicker" type="button" aria-label="Close sound selector">Close</button>
+  </div>
+  <div id="soundPickerGroups"></div>
+</dialog>
 </body>
 </html>

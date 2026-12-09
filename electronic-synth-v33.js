@@ -303,12 +303,15 @@
   }
   // Space: parallel damped feedback paths with asymmetric stereo reflections.
   const spaceTail=value=>25*Math.pow(clamp(value,0,100)/100,3.2);
-  function makeMix(ctx,params) {
+  function makeMix(ctx,params,options={}) {
     const input=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain();
     const master=ctx.createGain(),filter=ctx.createBiquadFilter();
     filter.type="lowpass";filter.Q.value=0.45;
     master.gain.value=0.65*controls(params).volume/100;
-    input.connect(filter);filter.connect(dry);dry.connect(master);
+    const envelope=options.envelope?window.SoundEnvelope.create(ctx,options.envelope):null;
+    if(envelope){input.connect(envelope.node);envelope.node.connect(filter);}
+    else input.connect(filter);
+    filter.connect(dry);dry.connect(master);
     wet.connect(master);
     const tabletAudio=/Android/i.test(navigator.userAgent);
     const paths=[];
@@ -336,7 +339,7 @@
     dry.connect(limiter);wet.connect(limiter);
     limiter.connect(master);
     master.connect(ctx.destination);
-    const mix={ctx,input,filter,dry,wet,master,paths,params:controls(params)};
+    const mix={ctx,input,filter,dry,wet,master,limiter,paths,envelope,params:controls(params)};
     updateMix(mix,mix.params,true);
     return mix;
   }
@@ -913,16 +916,22 @@
     patch.update(session.params);
     return patch;
   }
-  function createSession(ctx,mode,params) {
+  function createSession(ctx,mode,params,options={}) {
     if (!MODES.some(x=>x.id===mode)) throw new Error("Unknown mode");
-    const mix=makeMix(ctx,params);
-    const session={ctx,mode,mix,params:controls(params),index:0,next:ctx.currentTime+0.06};
+    const mix=makeMix(ctx,params,options);
+    const session={ctx,mode,mix,params:controls(params),index:0,next:ctx.currentTime+0.06,singleSound:options.singleSound===true};
     if(isContinuous(mode)) session.continuous=createContinuous(session);
     session.repertoire=window.AcousticRepertoire?.[mode] || window.ElectronicRepertoire?.[mode] || null;
     return session;
   }
   function scheduleUntil(session,endTime) {
     if(session.continuous) return 0;
+    if(session.singleSound){
+      if(session.index!==0||session.next>=endTime)return 0;
+      trigger(session.ctx,session.mix,session.mode,session.params,session.next,0);
+      session.index=1;
+      return 1;
+    }
     let count=0;
     if(session.repertoire) {
       const score=session.repertoire;
@@ -1119,6 +1128,7 @@
   function dispose(session) {
     if(!session)return;
     mute(session);
+    session.mix.envelope?.stop();
     const at=session.ctx.currentTime+0.065;
     for(const source of session.continuous?.sources||[]) {
       try {source.stop(at);}catch(_){}
@@ -1131,6 +1141,7 @@
         try{source.disconnect();}catch(_){}
       }
       try{session.continuous?.output?.disconnect();}catch(_){}
+      try{session.mix.envelope?.node.disconnect();}catch(_){}
       for(const key of ["input","filter","dry","wet","limiter","master"]){
         try{session.mix[key]?.disconnect();}catch(_){}
       }
