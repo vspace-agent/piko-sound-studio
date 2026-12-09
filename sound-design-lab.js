@@ -211,7 +211,7 @@
       finishMeasurement(true);
       for(const previous of [...voices])destroy(previous);
       const session=engine.createSession(
-        ctx,$("instrument").value,source,{envelope:shape}
+        ctx,$("instrument").value,source,{envelope:shape,singleSound:$("playbackMode").value==="single"}
       );
       session.mix.master.disconnect();
       session.mix.master.connect(bus);
@@ -311,6 +311,16 @@
   });
 
   $("stop").addEventListener("click",stopAll);
+
+  $("playbackMode").addEventListener("change",()=>{
+    stopAll();
+    measurement=null;
+    $("measuredDuration").textContent="Not measured";
+    drawEnvelope();
+    status($("playbackMode").value==="single"
+      ?"Single Sound · one attack per audition."
+      :"Melody Group · automatic note sequence.");
+  });
 
   $("instrument").addEventListener("change",()=>{
     const resume=latched;
@@ -510,6 +520,7 @@
       mode:visualMode,
       params:visualVoice?.session.params||source,
       voice:visualVoice,
+      singleSound:visualVoice?.session.singleSound??($("playbackMode").value==="single"),
       running:Boolean(visualVoice&&ctx?.state==="running"),
       time:ctx?.currentTime||0,
       age:visualVoice?Math.max(0,ctx.currentTime-visualVoice.started):0,
@@ -529,6 +540,7 @@
       version:1,
       name:$("soundName").value.trim()||"Untitled sound",
       instrument:$("instrument").value,
+      playbackMode:$("playbackMode").value,
       synthesis:{...source},
       envelope:{...shape}
     };
@@ -559,6 +571,7 @@
     return {
       name:raw.name,
       instrument:raw.instrument,
+      playbackMode:raw.playbackMode==="melody"?"melody":"single",
       synthesis:validateFields(raw.synthesis,sourceSpecs),
       envelope:validateFields(raw.envelope,envelopeSpecs)
     };
@@ -593,6 +606,7 @@
       measurement=null;
       $("measuredDuration").textContent="Not measured";
       $("instrument").value=data.instrument;
+      $("playbackMode").value=data.playbackMode;
       $("soundName").value=data.name;
       syncControls();
       status("Sound preset imported.");

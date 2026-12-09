@@ -6,9 +6,9 @@
 <title>Sound Design Lab · Piko Sound Studio</title>
 <link rel="stylesheet" href="sound-design-lab.css?v=eae5cf6ffb63">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
-<script src="electronic-synth.js?v=b250c8b8bd8b" defer></script>
-<script src="sound-firework.js?v=390f171dd38c" defer></script>
-<script src="sound-design-lab.js?v=27c99bcee6d6" defer></script>
+<script src="electronic-synth.js?v=ec0594915d3a" defer></script>
+<script src="sound-firework.js?v=2c14ebeef6f4" defer></script>
+<script src="sound-design-lab.js?v=b821d894ec8b" defer></script>
 </head>
 <body>
 <nav class="piko-nav" aria-label="Studio navigation">
@@ -49,6 +49,11 @@
       </div>
     </div>
     <div class="stage-transport">
+      <label for="playbackMode">Playback mode</label>
+      <select id="playbackMode">
+        <option value="single" selected>Single Sound</option>
+        <option value="melody">Melody Group</option>
+      </select>
       <div class="transport">
         <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
         <button id="latch" aria-pressed="false">Latch</button>
@@ -72,7 +77,7 @@
       <summary>Amplitude envelope <span>ADSR · 4 controls</span></summary>
       <div class="fold-content">
         <div id="envelopeControls" class="envelope-controls"></div>
-        <p class="hint">ADSR shapes the session before reverberation. Sustain lasts until release. The stage shows designed gain, measured RMS and estimated audible duration above −60 dBFS, including reverberation.</p>
+        <p class="hint">ADSR shapes the session before reverberation. Single Sound triggers one excitation; its natural duration may be shorter than the ADSR sustain. Melody Group repeats notes on sequenced instruments. The stage shows designed gain, measured RMS and estimated audible duration above −60 dBFS, including reverberation.</p>
       </div>
     </details>
 

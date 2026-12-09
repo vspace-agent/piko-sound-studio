@@ -491,11 +491,18 @@
     if (!MODES.some(x=>x.id===mode)) throw new Error("Unknown mode");
     const mix=makeMix(ctx,params,mode,options);
     const session={ctx,mode,mix,params:controls(params),index:0,next:ctx.currentTime+0.06};
+    session.singleSound=options.singleSound===true;
     if(isContinuous(mode)) session.continuous=createContinuous(session);
     return session;
   }
   function scheduleUntil(session,endTime) {
     if(session.continuous) return 0;
+    if(session.singleSound){
+      if(session.index!==0||session.next>=endTime)return 0;
+      trigger(session.ctx,session.mix,session.mode,session.params,session.next,0);
+      session.index=1;
+      return 1;
+    }
     let count=0;
     while (session.next<endTime && count<400) {
       trigger(session.ctx,session.mix,session.mode,session.params,

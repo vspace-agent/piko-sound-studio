@@ -29,7 +29,7 @@
     const g=canvas.getContext("2d");
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
     let width=0,height=0,mode=null,particles=[],lastTime=null;
-    let lastVoice=null,frameCount=0,seed=1;
+    let lastVoice=null,frameCount=0,seed=1,singleBurstDone=false;
     let clock=0,nextBurst=0,previousEnergy=0,flash=0;
     let origin={x:.5,y:.43};
 
@@ -123,6 +123,7 @@
         if(frame.voice||mode!==frame.mode){
           nextBurst=clock;
           previousEnergy=0;
+          singleBurstDone=false;
         }
         mode=frame.mode;
         lastVoice=frame.voice;
@@ -138,8 +139,10 @@
       const interval=clamp(60/Math.max(30,params.tempo||120)*2,.65,2.5)
         *(1.3-.5*motion);
 
-      if(energy>.035&&(clock>=nextBurst||
-        (onset&&clock>=nextBurst-interval*.35))){
+      if(energy>.035&&(frame.singleSound
+        ? !singleBurstDone
+        : (clock>=nextBurst||(onset&&clock>=nextBurst-interval*.35)))){
+        singleBurstDone=true;
         burst(profile,frame,energy,motion,character,space);
         nextBurst=clock+interval*(1.15-.3*energy);
       }
