@@ -153,6 +153,16 @@
       return JSON.stringify(value);
     }
 
+    function paletteFingerprint(p){
+      const colors=normalizePalette(p).selected_colors.map(c=>({
+        hex:c.hex.toLowerCase(),
+        weight:Number(c.approx_share)>0?Number(c.approx_share):1,
+        family:c.family||"unclassified",
+        role:c.role||""
+      }));
+      return canonical(colors.map(c=>canonical(c)).sort());
+    }
+
     const original={
       id:"original",
       name:paletteName(window.PikoChromaticDefaults.palette),
@@ -211,16 +221,25 @@
       const data=JSON.parse(localStorage.getItem(storageKey)||"null");
       if(data&&Array.isArray(data.saved)){
         const migrated=[];
+        const aliases=new Map();
+        const fingerprints=new Map([[paletteFingerprint(original.palette),"original"]]);
         for(const entry of data.saved){
           try{
             validatePalette(entry.palette);
             if(typeof entry.id!=="string"||entry.id==="original")continue;
+            const fingerprint=paletteFingerprint(entry.palette);
+            if(fingerprints.has(fingerprint)){
+              aliases.set(entry.id,fingerprints.get(fingerprint));
+              continue;
+            }
+            fingerprints.set(fingerprint,entry.id);
             migrated.push({...entry,name:uniqueName(entry.palette,[original,...migrated])});
           }catch{}
         }
         saved=migrated;
         assignments=Array.from({length:12},(_,i)=>
            typeof data.assignments?.[i]==="string"?data.assignments[i]:data.selected||"original");
+         assignments=assignments.map(id=>aliases.get(id)||id);
          editingKey=Number.isInteger(data.editingKey)&&data.editingKey>=0&&data.editingKey<12?data.editingKey:0;
          selected=assignments[editingKey];
       }
@@ -228,6 +247,10 @@
     if(storedDesignKey!==null)editingKey=storedDesignKey;
     keySelect.value=String(editingKey);
     for(let i=0;i<12;i++)apply(assignments[i],i);
+    if(!storageError){
+      try{persist(saved,assignments[editingKey],editingKey);}
+      catch{storageError=true;}
+    }
     if(storageError)status("Saved JSON storage unavailable.",true);
 
     savedSelect.addEventListener("change",()=>{
@@ -253,20 +276,20 @@
         if(!raw.trim())throw Error("Clipboard is empty");
         const data=JSON.parse(raw);
         validatePalette(data);
-        const fingerprint=canonical(data);
-        const existing=[original,...saved].find(e=>canonical(e.palette)===fingerprint);
+        const fingerprint=paletteFingerprint(data);
+        const existing=[original,...saved].find(e=>paletteFingerprint(e.palette)===fingerprint);
         if(existing){
-          persist(saved,existing.id);
-          apply(existing.id);
-          status("Active: "+existing.name);
+          persist(saved,existing.id,targetKey);
+          apply(existing.id,targetKey);
+          status(noteNames[targetKey]+" · Existing palette activated: "+existing.name);
           return;
         }
         const id=globalThis.crypto?.randomUUID?.()||
           ("palette-"+Date.now()+"-"+Math.random().toString(36).slice(2,8));
         const entry={id,name:uniqueName(data,[original,...saved]),palette:data,json:raw};
-        persist([...saved,entry],id);
-        apply(id);
-        status("Saved: "+entry.name);
+        persist([...saved,entry],id,targetKey);
+        apply(id,targetKey);
+        status(noteNames[targetKey]+" · Saved and activated: "+entry.name);
       }catch(error){
         status("Not saved: "+(error.name==="NotAllowedError"?
           "Allow clipboard access and click Paste JSON again.":error.message),true);

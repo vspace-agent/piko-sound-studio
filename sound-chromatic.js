@@ -334,7 +334,7 @@ function create(canvas){
     p=make(key);p.revision=revisions[key];paintings.set(key,p);
    }
    let layer=layers.get(n.token);
-   if(!layer){
+   if(!layer||layer.revision!==p.revision){
     const surface=document.createElement("canvas");surface.width=w;surface.height=h;
     layer={surface,context:surface.getContext("2d",{alpha:false}),token:null,revision:p.revision};layers.set(n.token,layer);
    }
