@@ -1,0 +1,101 @@
+{
+  "schema": "piko.composition_rules.v3",
+  "compositions": [
+    {
+      "note": 0,
+      "name": "Color Field",
+      "layout": "field",
+      "seed": 103,
+      "geometry": "Weighted color fields",
+      "motion": "luminosity"
+    },
+    {
+      "note": 1,
+      "name": "Vertical Rhythm",
+      "layout": "vertical",
+      "seed": 211,
+      "geometry": "Unequal vertical stripes",
+      "motion": "horizontal expansion"
+    },
+    {
+      "note": 2,
+      "name": "Horizontal Layers",
+      "layout": "horizontal",
+      "seed": 307,
+      "geometry": "Brightness-ranked bands",
+      "motion": "vertical unfolding"
+    },
+    {
+      "note": 3,
+      "name": "Diagonal Tension",
+      "layout": "diagonal",
+      "seed": 401,
+      "geometry": "Directional triangle clusters",
+      "motion": "angular rotation"
+    },
+    {
+      "note": 4,
+      "name": "Concentric",
+      "layout": "concentric",
+      "seed": 503,
+      "geometry": "Three radial systems",
+      "motion": "radial expansion"
+    },
+    {
+      "note": 5,
+      "name": "Mosaic",
+      "layout": "mosaic",
+      "seed": 601,
+      "geometry": "Hierarchical rectangular tiling",
+      "motion": "staggered activation"
+    },
+    {
+      "note": 6,
+      "name": "Fragmentation",
+      "layout": "fragment",
+      "seed": 701,
+      "geometry": "Concentrated triangular shards",
+      "motion": "eruption and reassembly"
+    },
+    {
+      "note": 7,
+      "name": "Organic Flow",
+      "layout": "flow",
+      "seed": 809,
+      "geometry": "Curved ribbons and fine grains",
+      "motion": "wave deformation"
+    },
+    {
+      "note": 8,
+      "name": "Asymmetric Balance",
+      "layout": "balance",
+      "seed": 907,
+      "geometry": "Monumental masses and local detail",
+      "motion": "asymmetric displacement"
+    },
+    {
+      "note": 9,
+      "name": "Color Islands",
+      "layout": "islands",
+      "seed": 1009,
+      "geometry": "Family-based circular colonies",
+      "motion": "cluster growth"
+    },
+    {
+      "note": 10,
+      "name": "Interwoven",
+      "layout": "woven",
+      "seed": 1103,
+      "geometry": "Crossing strip systems",
+      "motion": "alternating displacement"
+    },
+    {
+      "note": 11,
+      "name": "Color Atmosphere",
+      "layout": "atmosphere",
+      "seed": 1201,
+      "geometry": "Translucent radial fields",
+      "motion": "diffusion and dissolution"
+    }
+  ]
+}

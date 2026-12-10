@@ -29,7 +29,7 @@
   const voices=new Set();
   const inputs=new Map();
   let waveformData=null,frequencyData=null;
-  const firework=window.SoundFirework.create($("fireworkCanvas"));
+  let visualSeries=null;
   const visualBands=new Float32Array(12);
   let measurement=null;
   const silenceThreshold=0.001;
@@ -126,6 +126,7 @@
           shape[key]=value;
           instrumentEnvelopes.set(instrument,{...shape});
           embedded()?.changeEnvelope(instrument,shape);
+          visualSeries?.changeEnvelope(instrument,shape);
           if(active&&active.session.mode===instrument)active.session.mix.envelope.change(shape);
         }else{
           source[key]=value;
@@ -195,6 +196,7 @@
   }
 
   async function start(){
+    visualSeries?.stop();
     if(active||pending)return;
     const ticket=++generation;
     pending=true;
@@ -254,6 +256,7 @@
   }
 
   function stopAll(){
+    visualSeries?.stop();
     embedded()?.stop().catch(error=>status(error.message));
     stopAudition();
   }
@@ -322,6 +325,7 @@
     selected:()=>instrument,
     envelope:mode=>({...instrumentEnvelopes.get(mode)}),
     audio(){
+      visualSeries?.stop();
       if(active||pending||voices.size)stopAudition();
       ensureAudio().catch(error=>status(error.message));
       return ctx;
@@ -561,26 +565,39 @@
       $("measuredDuration").textContent="Not measured";
     }
     const visualVoice=active||[...voices].at(-1)||null;
-    const visualMode=externalSession?.mode||visualVoice?.session.mode||instrument;
-    const speciesName=firework.render({
-      mode:visualMode,
-      params:externalSession?.params||visualVoice?.session.params||source,
-      voice:externalSession||visualVoice,
-      singleSound:externalSession?false:visualVoice?.session.singleSound??($("playbackMode").value==="single"),
-      running:Boolean((externalSession||visualVoice)&&ctx?.state==="running"),
-      time:ctx?.currentTime||0,
-      age:visualVoice?Math.max(0,ctx.currentTime-visualVoice.started):0,
-      rms:visualRms,
-      bands:visualBands
-    });
-    if($("fireworkSpecies").textContent!==speciesName){
-      $("fireworkSpecies").textContent=speciesName;
+    const session=externalSession||visualVoice?.session;
+    let fallback=null;
+    if(session&&ctx?.state==="running"){
+      const pitch=[...(session.touch?.voices?.values()||[])].at(-1)?.pitch
+        ??69+12*Math.log2((session.params.pitch||110)/440);
+      const index=((Math.round(pitch)%12)+12)%12;
+      if(session!==lastVisualSession){
+        lastVisualSession=session;
+        visualBorn=ctx.currentTime;
+        visualToken++;
+      }
+      fallback={index,token:visualToken,born:visualBorn,
+        level:session.mix.envelope?.valueAt(ctx.currentTime)??Math.min(1,visualRms*8)};
     }
+    visualSeries.render(ctx?.currentTime||0,fallback);
 
     requestAnimationFrame(animate);
   }
 
   window.addEventListener("resize",drawEnvelope);
+  let lastVisualSession=null,visualBorn=0,visualToken=0;
+  visualSeries=window.PikoVisualSeries.create($("fireworkCanvas"),{
+    engine,
+    async audio(){
+      const ready=ensureAudio();
+      stopAudition();
+      await embedded()?.stop();
+      await ready;
+      return {ctx,bus,mode:instrument,params:{...source},shape:{...shape}};
+    },
+    error:error=>status(error.message)
+  });
+  window.PikoVisualKeyboard=visualSeries;
   syncControls();
   animate();
 })();

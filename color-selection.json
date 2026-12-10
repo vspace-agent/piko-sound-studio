@@ -1,0 +1,107 @@
+{
+  "schema": "piko.color_selection.v1",
+  "source": "IMG_9446.jpg",
+  "source_sha256": "c885fb1f90b560d83cba1febd9dcbb45888eb6a4319db7a92efa8c330e83101a",
+  "selected_colors": [
+    {
+      "hex": "#B46D3F",
+      "rgb": [
+        180,
+        109,
+        63
+      ],
+      "id": "red_earth_midtone_03",
+      "role": "midtone; 7.8% of sampled pixels",
+      "approx_share": 0.07824470766129032
+    },
+    {
+      "hex": "#251B0A",
+      "rgb": [
+        37,
+        27,
+        10
+      ],
+      "id": "ochre_gold_deep_shadow_07",
+      "role": "deep shadow; 6.3% of sampled pixels",
+      "approx_share": 0.06349336357526882
+    },
+    {
+      "hex": "#A75233",
+      "rgb": [
+        167,
+        82,
+        51
+      ],
+      "id": "red_earth_midtone_06",
+      "role": "midtone; 6.5% of sampled pixels",
+      "approx_share": 0.06537928427419355
+    },
+    {
+      "hex": "#5A4A2B",
+      "rgb": [
+        90,
+        74,
+        43
+      ],
+      "id": "ochre_gold_shadow_13",
+      "role": "shadow; 5.0% of sampled pixels",
+      "approx_share": 0.04993909610215054
+    },
+    {
+      "hex": "#3A321C",
+      "rgb": [
+        58,
+        50,
+        28
+      ],
+      "id": "ochre_gold_shadow_11",
+      "role": "shadow; 5.8% of sampled pixels",
+      "approx_share": 0.058392137096774197
+    },
+    {
+      "hex": "#64351D",
+      "rgb": [
+        100,
+        53,
+        29
+      ],
+      "id": "red_earth_shadow_04",
+      "role": "shadow; 7.8% of sampled pixels",
+      "approx_share": 0.0782111055107527
+    },
+    {
+      "hex": "#4D2918",
+      "rgb": [
+        77,
+        41,
+        24
+      ],
+      "id": "red_earth_shadow_15",
+      "role": "shadow; 4.6% of sampled pixels",
+      "approx_share": 0.046060147849462364
+    },
+    {
+      "hex": "#B98152",
+      "rgb": [
+        185,
+        129,
+        82
+      ],
+      "id": "ochre_gold_midtone_02",
+      "role": "midtone; 8.2% of sampled pixels",
+      "approx_share": 0.08247647849462365
+    },
+    {
+      "hex": "#D3A37C",
+      "rgb": [
+        211,
+        163,
+        124
+      ],
+      "id": "ochre_gold_light_08",
+      "role": "light; 6.3% of sampled pixels",
+      "approx_share": 0.06297253024193548
+    }
+  ],
+  "selected_gradients": []
+}

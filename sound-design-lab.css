@@ -404,3 +404,49 @@ select,input:not([type=range]):not([type=file]) {
   #selectSound{max-width:none;flex:1 1 100%}
   #soundPicker{inset:6px 6px auto auto;width:calc(100vw - 12px);height:65dvh}
 }
+
+/* Shared optional visual series */
+.visual-series-control {
+  display:flex;align-items:center;gap:12px;
+  padding:8px 0;font-size:13px;
+}
+.visual-series-control select {
+  color:inherit;background:#171b24;border:1px solid #536071;
+  border-radius:6px;padding:8px 12px;
+}
+#visualKeyboard {
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+  gap:4px;margin:6px 0 12px;
+}
+#visualKeyboard[hidden] {display:none}
+.visual-note {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;min-width:0;min-height:76px;padding:5px 2px;
+  touch-action:none;user-select:none;
+}
+.visual-note small {font-size:10px;overflow-wrap:anywhere;line-height:1.15}
+.visual-note kbd {font-size:10px;opacity:.65}
+.visual-note[aria-pressed="true"] {
+  background:#35485e;border-color:#a6c4df;
+}
+#fireworkSpecies {display:block;max-width:70vw;overflow-wrap:anywhere}
+@media(max-width:700px){
+  #visualKeyboard {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .visual-note {min-height:62px}
+}
+
+
+
+#chromaticConfig:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0}
+#chromaticPaste{flex:0 0 auto;white-space:nowrap}
+.chromatic-library{display:flex;gap:8px;align-items:center;min-width:0;flex:1 1 200px}
+.chromatic-library label{white-space:nowrap}
+#chromaticSaved{min-width:0;max-width:100%;flex:1}
+.chromatic-status{flex:1 0 100%;font-size:11px;opacity:.8;overflow-wrap:anywhere}
+.chromatic-status:empty{display:none}
+.chromatic-status[data-error="true"]{color:#ffc49c;opacity:1}
+
+.chromatic-key{flex:1 1 240px}.chromatic-key select{min-width:0;max-width:100%;flex:1}
+
+/* Keep the sound picker above studio navigation. */
+#soundPicker[open]{z-index:210}

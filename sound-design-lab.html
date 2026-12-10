@@ -4,14 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=e5b3def6209f">
+<link rel="stylesheet" href="sound-design-lab.css?v=visual-series-release-1">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-acoustic-v33.js?v=4106870c7739" defer></script>
 <script src="electronic-repertoire-v33.js?v=7e62c51d3d57" defer></script>
 <script src="electronic-synth-v33.js?v=f74eef77223d" defer></script>
 <script src="electronic-klee-groups.js?v=9ff65257841a" defer></script>
-<script src="sound-firework.js?v=74aca9464008" defer></script>
-<script src="sound-design-lab.js?v=cd2b496abdd3" defer></script>
+
+<script src="sound-cosmic-geometry.js?v=visual-series-1" defer></script>
+<script src="sound-cosmic.js?v=visual-series-1" defer></script>
+<script src="sound-fireworks-v2.js?v=fireworks-v4" defer></script>
+<script src="sound-chromatic-defaults.js?v=chromatic-3" defer></script>
+<script src="sound-chromatic.js?v=chromatic-v3" defer></script>
+<script src="sound-visual-series.js?v=chromatic-v3" defer></script>
+<script src="sound-design-lab.js?v=visual-series-1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
@@ -28,7 +34,7 @@
 <main class="studio">
   <section class="visual-stage" aria-labelledby="fireworkHeading">
     <div class="visual-surface">
-      <canvas id="fireworkCanvas" aria-label="Live audio-reactive firework particles"></canvas>
+      <canvas id="fireworkCanvas" aria-label="Live musical visual compositions"></canvas>
       <div class="visual-heading">
         <div>
           <p class="eyebrow">PIKO · SOUND DESIGN LAB</p>
@@ -56,6 +62,28 @@
       </div>
     </div>
     <div class="stage-transport">
+      <div class="visual-series-control">
+        <label for="visualSeries">Visual series</label>
+        <select id="visualSeries">
+          <option value="fireworks">Fireworks</option>
+          <option value="cosmic">Cosmic Space</option>
+          <option value="chromatic">Chromatic Composition</option>
+          <option value="off">Off</option>
+        </select>
+      </div>
+      <div id="chromaticConfig" hidden>
+        <div class="chromatic-library chromatic-key">
+          <label for="chromaticKey">Composition key</label>
+          <select id="chromaticKey"></select>
+        </div>
+        <button id="chromaticPaste" type="button">Paste JSON</button>
+        <div class="chromatic-library">
+          <label for="chromaticSaved">Saved JSONs</label>
+          <select id="chromaticSaved"></select>
+        </div>
+        <span id="chromaticConfigStatus" role="status" class="chromatic-status"></span>
+      </div>
+      <div id="visualKeyboard" role="group" aria-label="Twelve chromatic musical notes"></div>
       <div class="stage-adsr" role="group" aria-label="Amplitude envelope">
         <div id="envelopeControls" class="envelope-controls"></div>
       </div>
