@@ -19,11 +19,12 @@
     ["attack","Attack",0.005,5,0.005," s"],
     ["decay","Decay",0.005,5,0.005," s"],
     ["sustain","Sustain",0,1,0.01,"%"],
-    ["release","Release",0.005,8,0.005," s"]
+    ["release","Release",0.005,8,0.005," s"],
+    ["resonance","Resonance",0,8,0.05," s"]
   ];
 
   let source={...sourceDefaults};
-  let shape={...envelopes.defaults};
+  let shape={...envelopes.defaults,resonance:0};
   let ctx=null,bus=null,analyser=null,active=null;
   let generation=0,held=false,latched=false,pending=false;
   const voices=new Set();
@@ -124,9 +125,12 @@
         }
         if(isEnvelope){
           shape[key]=value;
-          instrumentEnvelopes.set(instrument,{...shape});
-          embedded()?.changeEnvelope(instrument,shape);
-          visualSeries?.changeEnvelope(instrument,shape);
+          if(visualSeries?.isDesignActive()){
+            visualSeries.saveDesign(shape);
+          }else{
+            instrumentEnvelopes.set(instrument,{...shape});
+            embedded()?.changeEnvelope(instrument,shape);
+          }
           if(active&&active.session.mode===instrument)active.session.mix.envelope.change(shape);
         }else{
           source[key]=value;
@@ -245,8 +249,7 @@
 
   function syncTransport(){
     $("audition").setAttribute("aria-pressed",String(held));
-    $("latch").setAttribute("aria-pressed",String(latched));
-    $("latch").textContent=latched?"Release latch":"Latch";
+
   }
 
   function updateGate(){
@@ -309,18 +312,15 @@
     if(held){held=false;updateGate();}
   });
 
-  $("latch").addEventListener("click",()=>{
-    latched=!latched;
-    updateGate();
+  window.addEventListener("keydown",event=>{
+    if(event.key==="Escape")stopAll();
   });
-
-  $("stop").addEventListener("click",stopAll);
 
   const picker=$("soundPicker");
   const pickerButton=$("selectSound");
   const frame=$("electronicLabFrame");
-  const instrumentEnvelopes=new Map(engine.modes.map(mode=>[mode.id,{...envelopes.defaults}]));
-  const embedded=()=>frame.contentWindow?.PikoEmbeddedLab;
+  const instrumentEnvelopes=new Map(engine.modes.map(mode=>[mode.id,{...envelopes.defaults,resonance:0}]));
+  const embedded=()=>{try{return frame.contentWindow?.PikoEmbeddedLab;}catch{return null;}};
   window.PikoDesignHost={
     selected:()=>instrument,
     envelope:mode=>({...instrumentEnvelopes.get(mode)}),
@@ -338,7 +338,7 @@
         $("measuredDuration").textContent="Not measured";
       }
       instrument=mode;
-      shape={...instrumentEnvelopes.get(mode)};
+      shape=visualSeries?.isDesignActive()?visualSeries.design():{...instrumentEnvelopes.get(mode)};
       source={...params};
       pickerButton.textContent="Electronic Sound Lab · "+engine.modes.find(item=>item.id===mode).title;
       syncControls();
@@ -595,9 +595,14 @@
       await ready;
       return {ctx,bus,mode:instrument,params:{...source},shape:{...shape}};
     },
+    designChanged(design){
+      shape=design?{...design}:{...instrumentEnvelopes.get(instrument)};
+      syncControls();
+    },
     error:error=>status(error.message)
   });
   window.PikoVisualKeyboard=visualSeries;
+  shape=visualSeries.isDesignActive()?visualSeries.design():shape;
   syncControls();
   animate();
 })();

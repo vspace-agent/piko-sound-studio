@@ -104,15 +104,15 @@
       }
       c.globalAlpha=1;c.globalCompositeOperation="source-over";
       c.fillStyle="#000";c.fillRect(0,0,w,h);
-      const current=new Set(notes.map(n=>n.index));
+      const current=new Set(notes.map(n=>n.token));
       for(const i of bursts.keys())if(!current.has(i))bursts.delete(i);
       for(const note of notes){
         const i=note.index,spec=specs[i];
-        let b=bursts.get(i);
+        let b=bursts.get(note.token);
         if(!b||b.token!==note.token){
           b={token:note.token,born:note.born,
             stars:shell(i,++serial*7919+i*101),spread:0};
-          bursts.set(i,b);
+          bursts.set(note.token,b);
         }
         b.spread+=((notes.length>1?1:0)-b.spread)*.045;
         const age=Math.max(0,now-b.born);

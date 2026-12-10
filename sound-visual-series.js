@@ -22,6 +22,31 @@
     let saved=[],selected="original",editingKey=0;
     let assignments=Array(12).fill("original");
     const keySelect=document.getElementById("chromaticKey");
+    const designStorage="piko.visual.key-designs.v1";
+    const defaultDesign={...window.SoundEnvelope.defaults,resonance:0};
+    const limits={attack:[.005,5],decay:[.005,5],sustain:[0,1],release:[.005,8],resonance:[0,8]};
+    function normalizeDesign(value){
+      return Object.fromEntries(Object.entries(limits).map(([k,[lo,hi]])=>{
+        const n=value?.[k];
+        return [k,typeof n==="number"&&Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):defaultDesign[k]];
+      }));
+    }
+    let designs=Array.from({length:12},()=>({...defaultDesign}));
+    let storedDesignKey=null;
+    try{
+      const data=JSON.parse(localStorage.getItem(designStorage)||"null");
+      if(data){
+        designs=Array.from({length:12},(_,i)=>normalizeDesign(data.designs?.[i]));
+        if(Number.isInteger(data.editingKey)&&data.editingKey>=0&&data.editingKey<12)storedDesignKey=data.editingKey;
+      }
+    }catch(error){host.error(error);}
+    function saveDesigns(){
+      try{localStorage.setItem(designStorage,JSON.stringify({designs,editingKey}));}
+      catch(error){host.error(error);}
+    }
+    function notifyDesign(){
+      host.designChanged?.(select.value==="off"?null:{...designs[editingKey]});
+    }
     const noteNames=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
     rules.compositions.forEach((rule,i)=>{
       const option=document.createElement("option");
@@ -175,6 +200,7 @@
 
     keySelect.addEventListener("change",()=>{
       editingKey=Number(keySelect.value);
+      saveDesigns();notifyDesign();
       selected=assignments[editingKey];
       refresh();
       status(noteNames[editingKey]+" · "+savedSelect.selectedOptions[0].textContent);
@@ -199,6 +225,7 @@
          selected=assignments[editingKey];
       }
     }catch(error){storageError=true;}
+    if(storedDesignKey!==null)editingKey=storedDesignKey;
     keySelect.value=String(editingKey);
     for(let i=0;i<12;i++)apply(assignments[i],i);
     if(storageError)status("Saved JSON storage unavailable.",true);
@@ -257,53 +284,92 @@
       const species=(engines[select.value]||engines.fireworks).names;
       heading.textContent=titles[select.value];
       config.hidden=select.value!=="chromatic";
+      configStatus.hidden=config.hidden;
+      keySelect.hidden=select.value==="off";
+      for(let i=0;i<12;i++){
+        keySelect.options[i].textContent=names[i]+" · "+species[i];
+      }
       for(let i=0;i<12;i++){
         buttons[i].querySelector("small").textContent=species[i];
         buttons[i].setAttribute("aria-pressed",String([...contacts.values()].some(v=>v.index===i)));
       }
       keyboard.hidden=select.value==="off";
     }
+    // A quiet modal tail is excited at each strike, independently of ADSR.
+    function exciteResonance(ctx,bus,index,duration){
+      if(duration<=0)return null;
+      const t=ctx.currentTime;
+      const end=t+duration;
+      const frequency=440*Math.pow(2,(60+index-69)/12);
+      const nodes=[];
+      for(const [ratio,weight] of [[1,.7],[2,.22],[3,.08]]){
+        const oscillator=ctx.createOscillator(),gain=ctx.createGain();
+        oscillator.type="sine";
+        oscillator.frequency.value=frequency*ratio;
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(.022*weight,t+.005);
+        gain.gain.exponentialRampToValueAtTime(.000001,Math.max(t+.006,end));
+        oscillator.connect(gain);gain.connect(bus);
+        oscillator.start(t);oscillator.stop(Math.max(t+.007,end+.01));
+        nodes.push({oscillator,gain});
+      }
+      return {nodes,end};
+    }
     function dispose(v){
-      if(voices.get(v.index)===v)voices.delete(v.index);
+      voices.delete(v.token);
       if(v.session)host.engine.dispose(v.session);
+      for(const {oscillator,gain} of v.resonance?.nodes||[]){
+        try{oscillator.stop();}catch{}
+        oscillator.disconnect();gain.disconnect();
+      }
     }
     async function start(index,input){
       if(contacts.has(input)||select.value==="off")return;
-      const contact={index};
+      if(!Number.isInteger(index)||index<0||index>=12)return;
+      const contact={index,voice:null};
       contacts.set(input,contact);sync();
+      const design={...designs[index]};
       try{
         const state=await host.audio();
         if(contacts.get(input)!==contact)return;
-        let v=voices.get(index);
-        if(v&&!v.released)return;
-        if(v)dispose(v);
+        if(voices.size>=24){
+          const oldest=[...voices.values()].find(v=>v.released);
+          if(oldest)dispose(oldest);
+          else{contacts.delete(input);sync();return;}
+        }
         const session=host.engine.createTouchSession(
-          state.ctx,state.mode,state.params,{envelope:state.shape}
+          state.ctx,state.mode,state.params,{envelope:design}
         );
         session.mix.master.disconnect();
         session.mix.master.connect(state.bus);
         session.mix.master.gain.value*=.28;
-        v={index,session,token:++serial,born:state.ctx.currentTime,
-          released:false,end:Infinity};
-        voices.set(index,v);
+        const v={index,session,token:++serial,born:state.ctx.currentTime,
+          design,released:false,end:Infinity,resonance:null};
+        contact.voice=v;
+        voices.set(v.token,v);
         host.engine.touchOn(session,0,60+index,index/11,.5);
+        v.resonance=exciteResonance(state.ctx,state.bus,index,design.resonance);
       }catch(error){
-        contacts.delete(input);
-        sync();host.error(error);
+        if(contact.voice)dispose(contact.voice);
+        contacts.delete(input);sync();host.error(error);
       }
     }
     function release(input){
       const contact=contacts.get(input);
       if(!contact)return;
       contacts.delete(input);sync();
-      if([...contacts.values()].some(v=>v.index===contact.index))return;
-      const v=voices.get(contact.index);
+      const v=contact.voice;
       if(!v||v.released)return;
       host.engine.touchOff(v.session,0);
       v.released=true;
-      v.end=v.session.ctx.currentTime+
+      v.end=Math.max(v.resonance?.end||0,v.session.ctx.currentTime+
         v.session.mix.envelope.settings.release+
-        Math.max(.08,host.engine.spaceTail(v.session.params.space))+.15;
+        Math.max(.08,host.engine.spaceTail(v.session.params.space))+.15);
+    }
+    function resonanceLevel(v,now){
+      const duration=v.design.resonance;
+      if(!duration||now>=v.born+duration)return 0;
+      return .16*Math.exp(-9*Math.max(0,now-v.born)/duration);
     }
     function stop(){
       contacts.clear();
@@ -347,13 +413,13 @@
       for(const input of [...contacts.keys()])release(input);
     });
     document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
-    select.addEventListener("change",()=>{stop();sync();});
+    select.addEventListener("change",()=>{stop();sync();notifyDesign();});
     function render(now,fallback){
       for(const v of [...voices.values()])if(now>=v.end)dispose(v);
       const notes=[...voices.values()].map(v=>({
         index:v.index,token:v.token,born:v.born,
-        level:v.session.mix.envelope.valueAt(now),
-        phase:v.session.mix.envelope.phaseAt()
+        level:Math.max(v.session.mix.envelope.valueAt(now),resonanceLevel(v,now)),
+        phase:resonanceLevel(v,now)>v.session.mix.envelope.valueAt(now)?"Release":v.session.mix.envelope.phaseAt()
       }));
       if(!notes.length&&fallback)notes.push(fallback);
       const r=renderer();
@@ -369,12 +435,15 @@
     }
     sync();
     return {start,release,stop,render,
-      changeEnvelope(mode,shape){
-        for(const v of voices.values())
-          if(v.session.mode===mode)v.session.mix.envelope.change(shape);
+      isDesignActive:()=>select.value!=="off",
+      design:()=>({...designs[editingKey]}),
+      saveDesign(shape){
+        designs[editingKey]=normalizeDesign(shape);
+        saveDesigns();
       },
       snapshot:()=>[...voices.values()].map(v=>({
-        index:v.index,released:v.released,
+        index:v.index,token:v.token,released:v.released,design:{...v.design},
+        resonance:resonanceLevel(v,v.session.ctx.currentTime),
         level:v.session.mix.envelope.valueAt(v.session.ctx.currentTime),
         phase:v.session.mix.envelope.phaseAt()
       }))

@@ -450,3 +450,36 @@ select,input:not([type=range]):not([type=file]) {
 
 /* Keep the sound picker above studio navigation. */
 #soundPicker[open]{z-index:210}
+
+/* Compact individual-key design controls. */
+.visual-design-row{
+  display:flex;align-items:center;gap:8px;width:100%;min-width:0;
+}
+.visual-design-row select,.visual-design-row button{
+  box-sizing:border-box;height:34px;min-height:34px;
+  font:500 12px/1.2 system-ui,sans-serif;
+  padding:0 10px;margin:0;min-width:0;
+}
+.visual-design-row #visualSeries{flex:1 1 190px}
+.visual-design-row #chromaticKey{flex:1 1 190px}
+.visual-design-row #chromaticConfig{
+  display:flex;align-items:center;gap:8px;flex:2 1 340px;
+  min-width:0;margin:0;padding:0;
+}
+.visual-design-row #chromaticConfig[hidden],
+.visual-design-row #chromaticKey[hidden]{display:none!important}
+.visual-design-row #chromaticPaste{flex:0 0 auto;white-space:nowrap}
+.visual-design-row #chromaticSaved{flex:1 1 200px;max-width:100%}
+#chromaticConfigStatus{font-size:11px;min-height:0;margin:0}
+#chromaticConfigStatus:empty{display:none}
+#envelopeControls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#envelopeControls .control{min-width:0}
+#envelopeControls input{width:100%;min-width:0}
+#envelopeControls label,#envelopeControls output{font-size:12px}
+#soundPicker[open]{z-index:210}
+@media(max-width:650px){
+  .visual-design-row{flex-wrap:wrap}
+  .visual-design-row #visualSeries,.visual-design-row #chromaticKey{flex:1 1 42%}
+  .visual-design-row #chromaticConfig{flex:1 1 100%}
+  #envelopeControls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

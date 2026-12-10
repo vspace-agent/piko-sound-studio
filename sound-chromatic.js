@@ -323,7 +323,7 @@ function create(canvas){
   const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;layers.clear();}
   c.globalAlpha=1;c.fillStyle="#000";c.fillRect(0,0,w,h);
-  const active=notes.filter(n=>n.level>.0001),keys=new Set(active.map(n=>n.index));
+  const active=notes.filter(n=>n.level>.0001),keys=new Set(active.map(n=>n.token));
   for(const key of layers.keys())if(!keys.has(key))layers.delete(key);
   frame++;
   const cadence=Math.max(1,Math.ceil(active.length/3));
@@ -331,12 +331,12 @@ function create(canvas){
    const key=n.index;
    let p=paintings.get(key);
    if(!p||p.revision!==revisions[key]){
-    p=make(key);p.revision=revisions[key];paintings.set(key,p);layers.delete(key);
+    p=make(key);p.revision=revisions[key];paintings.set(key,p);
    }
-   let layer=layers.get(key);
+   let layer=layers.get(n.token);
    if(!layer){
     const surface=document.createElement("canvas");surface.width=w;surface.height=h;
-    layer={surface,context:surface.getContext("2d",{alpha:false}),token:null};layers.set(key,layer);
+    layer={surface,context:surface.getContext("2d",{alpha:false}),token:null,revision:p.revision};layers.set(n.token,layer);
    }
    if(layer.token!==n.token||(frame+j)%cadence===0){
     paint(p,n,now,layer.context,w,h);layer.token=n.token;

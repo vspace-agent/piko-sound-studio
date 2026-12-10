@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=visual-series-release-1">
+<link rel="stylesheet" href="sound-design-lab.css?v=individual-design-1">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-acoustic-v33.js?v=4106870c7739" defer></script>
 <script src="electronic-repertoire-v33.js?v=7e62c51d3d57" defer></script>
@@ -12,12 +12,12 @@
 <script src="electronic-klee-groups.js?v=9ff65257841a" defer></script>
 
 <script src="sound-cosmic-geometry.js?v=visual-series-1" defer></script>
-<script src="sound-cosmic.js?v=visual-series-1" defer></script>
-<script src="sound-fireworks-v2.js?v=fireworks-v4" defer></script>
+<script src="sound-cosmic.js?v=individual-design-2" defer></script>
+<script src="sound-fireworks-v2.js?v=individual-design-2" defer></script>
 <script src="sound-chromatic-defaults.js?v=chromatic-3" defer></script>
-<script src="sound-chromatic.js?v=chromatic-v3" defer></script>
-<script src="sound-visual-series.js?v=chromatic-v3" defer></script>
-<script src="sound-design-lab.js?v=visual-series-1" defer></script>
+<script src="sound-chromatic.js?v=individual-design-2" defer></script>
+<script src="sound-visual-series.js?v=individual-design-2" defer></script>
+<script src="sound-design-lab.js?v=individual-design-1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
@@ -62,27 +62,20 @@
       </div>
     </div>
     <div class="stage-transport">
-      <div class="visual-series-control">
-        <label for="visualSeries">Visual series</label>
-        <select id="visualSeries">
+      <div class="visual-design-row">
+        <select id="visualSeries" aria-label="Visual series">
           <option value="fireworks">Fireworks</option>
           <option value="cosmic">Cosmic Space</option>
           <option value="chromatic">Chromatic Composition</option>
-          <option value="off">Off</option>
+          <option value="off">Visuals off</option>
         </select>
-      </div>
-      <div id="chromaticConfig" hidden>
-        <div class="chromatic-library chromatic-key">
-          <label for="chromaticKey">Composition key</label>
-          <select id="chromaticKey"></select>
+        <select id="chromaticKey" aria-label="Individual key design"></select>
+        <div id="chromaticConfig" hidden>
+          <button id="chromaticPaste" type="button">Paste JSON</button>
+          <select id="chromaticSaved" aria-label="Saved JSON palettes"></select>
         </div>
-        <button id="chromaticPaste" type="button">Paste JSON</button>
-        <div class="chromatic-library">
-          <label for="chromaticSaved">Saved JSONs</label>
-          <select id="chromaticSaved"></select>
-        </div>
-        <span id="chromaticConfigStatus" role="status" class="chromatic-status"></span>
       </div>
+      <span id="chromaticConfigStatus" role="status" class="chromatic-status"></span>
       <div id="visualKeyboard" role="group" aria-label="Twelve chromatic musical notes"></div>
       <div class="stage-adsr" role="group" aria-label="Amplitude envelope">
         <div id="envelopeControls" class="envelope-controls"></div>
@@ -92,8 +85,6 @@
       <button id="playbackMode" type="button" value="single" aria-label="Playback mode: Single Sound. Switch to Group Sound">Single Sound</button>
       <div class="transport">
         <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
-        <button id="latch" aria-pressed="false">Latch</button>
-        <button id="stop">Stop</button>
       </div>
       </div>
       <p id="status" role="status">Ready to audition.</p>

@@ -171,19 +171,19 @@ function create(canvas){
     c.globalCompositeOperation="source-over";
     c.fillStyle="#000";
     c.fillRect(0,0,w,h);
-    const indices=new Set(notes.map(note=>note.index));
+    const indices=new Set(notes.map(note=>note.token));
     for(const i of voices.keys()){
       if(!indices.has(i))voices.delete(i);
     }
     for(const note of notes){
-      let voice=voices.get(note.index);
+      let voice=voices.get(note.token);
       if(!voice||voice.token!==note.token){
         voice={index:note.index,born:note.born,spread:0,token:note.token};
-        voices.set(note.index,voice);
+        voices.set(note.token,voice);
       }
     }
     for(const note of notes){
-      const voice=voices.get(note.index);
+      const voice=voices.get(note.token);
       voice.spread+=((voices.size>1?1:0)-voice.spread)*.045;
       draw(voice,Math.max(0,Math.min(1,note.level)));
     }
