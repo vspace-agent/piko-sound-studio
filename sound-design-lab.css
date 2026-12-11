@@ -483,3 +483,16 @@ select,input:not([type=range]):not([type=file]) {
   .visual-design-row #chromaticConfig{flex:1 1 100%}
   #envelopeControls{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.visual-design-row #selectSound {
+  flex:1 1 220px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+@media(max-width:1000px){
+  .visual-design-row{flex-wrap:wrap}
+}
+@media(max-width:650px){
+  .visual-design-row #selectSound{flex:1 1 100%}
+}

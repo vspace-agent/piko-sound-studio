@@ -45,7 +45,7 @@
       catch(error){host.error(error);}
     }
     function notifyDesign(){
-      host.designChanged?.(select.value==="off"?null:{...designs[editingKey]});
+      host.designChanged?.({...designs[editingKey]});
     }
     const noteNames=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
     rules.compositions.forEach((rule,i)=>{
@@ -308,7 +308,7 @@
       heading.textContent=titles[select.value];
       config.hidden=select.value!=="chromatic";
       configStatus.hidden=config.hidden;
-      keySelect.hidden=select.value==="off";
+      keySelect.hidden=false;
       for(let i=0;i<12;i++){
         keySelect.options[i].textContent=names[i]+" · "+species[i];
       }
@@ -316,7 +316,7 @@
         buttons[i].querySelector("small").textContent=species[i];
         buttons[i].setAttribute("aria-pressed",String([...contacts.values()].some(v=>v.index===i)));
       }
-      keyboard.hidden=select.value==="off";
+      keyboard.hidden=false;
     }
     // A quiet modal tail is excited at each strike, independently of ADSR.
     function exciteResonance(ctx,bus,index,duration,amplitude){
@@ -352,7 +352,7 @@
       v.output?.disconnect();
     }
     async function start(index,input){
-      if(contacts.has(input)||select.value==="off")return;
+      if(contacts.has(input))return;
       if(!Number.isInteger(index)||index<0||index>=12)return;
       const contact={index,voice:null};
       contacts.set(input,contact);sync();
@@ -439,7 +439,7 @@
       if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||
         e.target.closest("input,select,textarea,[contenteditable],dialog"))return;
       const i=keys.indexOf(e.key.toLowerCase());
-      if(i>=0&&select.value!=="off"){e.preventDefault();start(i,"k"+i);}
+      if(i>=0){e.preventDefault();start(i,"k"+i);}
     });
     window.addEventListener("keyup",e=>{
       const i=keys.indexOf(e.key.toLowerCase());
@@ -471,7 +471,7 @@
     }
     sync();
     return {start,release,stop,render,
-      isDesignActive:()=>select.value!=="off",
+      isDesignActive:()=>true,
       design:()=>({...designs[editingKey]}),
       saveDesign(shape){
         designs[editingKey]=normalizeDesign(shape);

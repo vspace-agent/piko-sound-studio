@@ -5,7 +5,7 @@
 <script src="guest-access.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=individual-design-1">
+<link rel="stylesheet" href="sound-design-lab.css?v=keyboard-only-ui-1">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-acoustic-v33.js?v=4106870c7739" defer></script>
 <script src="electronic-repertoire-v33.js?v=7e62c51d3d57" defer></script>
@@ -17,8 +17,8 @@
 <script src="sound-fireworks-v2.js?v=individual-design-2" defer></script>
 <script src="sound-chromatic-defaults.js?v=chromatic-3" defer></script>
 <script src="sound-chromatic.js?v=palette-repair-1" defer></script>
-<script src="sound-visual-series.js?v=key-audio-repair-1" defer></script>
-<script src="sound-design-lab.js?v=key-audio-repair-1" defer></script>
+<script src="sound-visual-series.js?v=keyboard-only-ui-1" defer></script>
+<script src="sound-design-lab.js?v=keyboard-only-ui-1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
@@ -65,6 +65,7 @@
     </div>
     <div class="stage-transport">
       <div class="visual-design-row">
+        <button id="selectSound" type="button" aria-haspopup="dialog" aria-expanded="false">Electronic Sound Lab · Organ</button>
         <select id="visualSeries" aria-label="Visual series">
           <option value="fireworks">Fireworks</option>
           <option value="cosmic">Cosmic Space</option>
@@ -82,14 +83,8 @@
       <div class="stage-adsr" role="group" aria-label="Amplitude envelope">
         <div id="envelopeControls" class="envelope-controls"></div>
       </div>
-      <div class="performance-row">
-      <button id="selectSound" type="button" aria-haspopup="dialog" aria-expanded="false">Electronic Sound Lab · Organ</button>
-      <button id="playbackMode" type="button" value="single" aria-label="Playback mode: Single Sound. Switch to Group Sound">Single Sound</button>
-      <div class="transport">
-        <button id="audition" class="primary" aria-pressed="false">Hold to play</button>
-      </div>
-      </div>
-      <p id="status" role="status">Ready to audition.</p>
+      
+      <p id="status" role="status">Ready to play.</p>
     </div>
   </section>
 </main>

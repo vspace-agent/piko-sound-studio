@@ -215,7 +215,7 @@
       finishMeasurement(true);
       for(const previous of [...voices])destroy(previous);
       const session=engine.createSession(
-        ctx,instrument,source,{envelope:shape,singleSound:$("playbackMode").value==="single"}
+        ctx,instrument,source,{envelope:shape,singleSound:true}
       );
       session.mix.master.disconnect();
       session.mix.master.connect(bus);
@@ -249,7 +249,7 @@
   }
 
   function syncTransport(){
-    $("audition").setAttribute("aria-pressed",String(held));
+    
 
   }
 
@@ -275,43 +275,6 @@
     syncTransport();
     status("Stopped.");
   }
-
-  const audition=$("audition");
-
-  audition.addEventListener("pointerdown",event=>{
-    if(event.button!==0||held)return;
-    event.preventDefault();
-    audition.setPointerCapture(event.pointerId);
-    held=true;
-    updateGate();
-  });
-
-  for(const type of ["pointerup","pointercancel","lostpointercapture"]){
-    audition.addEventListener(type,()=>{
-      if(!held)return;
-      held=false;
-      updateGate();
-    });
-  }
-
-  audition.addEventListener("keydown",event=>{
-    if(![" ","Enter"].includes(event.key))return;
-    event.preventDefault();
-    if(event.repeat)return;
-    held=true;
-    updateGate();
-  });
-
-  audition.addEventListener("keyup",event=>{
-    if(![" ","Enter"].includes(event.key))return;
-    event.preventDefault();
-    held=false;
-    updateGate();
-  });
-
-  audition.addEventListener("blur",()=>{
-    if(held){held=false;updateGate();}
-  });
 
   window.addEventListener("keydown",event=>{
     if(event.key==="Escape")stopAll();
@@ -356,24 +319,6 @@
     pickerButton.focus();
   });
 
-  $("playbackMode").addEventListener("click",()=>{
-    const button=$("playbackMode");
-    const single=button.value!=="single";
-    button.value=single?"single":"melody";
-    button.textContent=single?"Single Sound":"Group Sound";
-    button.setAttribute("aria-label",single
-      ?"Playback mode: Single Sound. Switch to Group Sound"
-      :"Playback mode: Group Sound. Switch to Single Sound");
-    stopAll();
-    measurement=null;
-    $("measuredDuration").textContent="Not measured";
-    drawEnvelope();
-    status($("playbackMode").value==="single"
-      ?"Single Sound · one attack per audition."
-      :"Group Sound · automatic note sequence.");
-  });
-
-
   window.addEventListener("pagehide",()=>{
     stopAll();
     if(ctx)ctx.close().catch(()=>{});
@@ -395,7 +340,7 @@
           finishMeasurement();
         }
         destroy(voice);
-        if(!active&&!voices.size)status("Ready to audition.");
+        if(!active&&!voices.size)status("Ready to play.");
         continue;
       }
       const horizon=voice.releaseEnd===null
