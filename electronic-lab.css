@@ -796,3 +796,19 @@ body {background:linear-gradient(125deg,#ede3d1 0%,#f8f3e7 44%,#e8e4d7 100%);}
   display:block;z-index:3;height:3px;background:#fff7ce;
   box-shadow:0 1px 2px #33261f,0 0 0 1px #463428;
 }
+
+/* Seven controls remain in a single row in the main panel and floating editor. */
+.piko-floating-controls .piko-controller-tabs,
+.piko-inline-sound-controls .piko-main-control-tabs{
+  display:grid!important;
+  grid-template-columns:repeat(7,minmax(0,1fr))!important;
+  gap:3px!important;
+  width:100%;
+}
+.piko-floating-controls .piko-controller-tabs button,
+.piko-inline-sound-controls .piko-main-control-tabs button{
+  min-width:0!important;
+  font-size:clamp(8px,1.7vw,12px)!important;
+  padding:5px 1px!important;
+  overflow-wrap:anywhere;
+}

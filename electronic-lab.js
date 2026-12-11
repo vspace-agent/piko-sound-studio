@@ -307,7 +307,15 @@
   function touchBaseNote(mode){
     return (touchRoots[mode]||60)+Number(el("touchOctave").value);
   }
+  // Group 2 continues sounding after finger release until another tap or Stop.
+  let continuousLatched=null;
   function releaseTouchFingers(){
+    if(continuousLatched&&touchSession?.touch){
+      synth.touchOff(touchSession,continuousLatched.voice);
+      captureTouchEvent("note-off",continuousLatched.mode,continuousLatched.voice);
+      rememberTouchMelody("note-off",continuousLatched.mode,continuousLatched.voice);
+    }
+    continuousLatched=null;
     for(const finger of touchFingers.values()){
       if(finger.started&&touchSession?.touch){
         synth.touchOff(touchSession,finger.voice);
@@ -343,7 +351,7 @@
     const title=synth.modes.find(item=>item.id===mode).title;
     el("touchTitle").textContent=title+" · Play";
     el("touchHint").textContent={
-      xy:"Left/right = pitch · upper = short tail, lower = long tail · fingers blend.",
+      xy:"Tap a point to start continuous sound. Tap another point to change it. Dragging is disabled; Stop All ends playback.",
       bow:"Left/right = pitch · upper = short release, lower = long resonance.",
       strings:"Select a pitched string vertically · left = warm, right = bright · Tuning shifts all notes.",
       keys:"Play notes and chords · upper = short, lower = long overlapping tails.",
@@ -430,6 +438,7 @@
     surface.addEventListener("pointerdown",async event=>{
       if(el("touchPanel").hidden||event.button>0||touchFingers.size>=10||replay)return;
       const mode=selected,kind=touchKind(mode),point=touchPoint(event,kind);
+      if(kind==="xy"&&touchFingers.size)return;
       if(!point.pad&&kind!=="xy"&&kind!=="bow")return;
       event.preventDefault();
       const allocated=new Set([...touchFingers.values()].map(f=>f.voice));
@@ -444,10 +453,18 @@
       try{
         const session=await beginTouchSound(mode);
         if(touchFingers.get(event.pointerId)!==finger||selected!==mode)return;
-        synth.touchOn(session,voice,point.pitch,point.x,point.y);
+        if(kind==="xy"&&continuousLatched?.mode===mode){
+          finger.voice=continuousLatched.voice;
+          synth.touchMove(session,finger.voice,point.pitch,point.x,point.y);
+          captureTouchEvent("note-move",mode,finger.voice,point);
+          rememberTouchMelody("note-move",mode,finger.voice,point);
+        }else{
+          synth.touchOn(session,voice,point.pitch,point.x,point.y);
+          captureTouchEvent("note-on",mode,voice,point);
+          rememberTouchMelody("note-on",mode,voice,point);
+          if(kind==="xy")continuousLatched={mode,voice};
+        }
         finger.started=true;
-        captureTouchEvent("note-on",mode,voice,point);
-        rememberTouchMelody("note-on",mode,voice,point);
         el("touchStatus").textContent="Playing "+synth.modes.find(item=>item.id===mode).title;
         if(el("autoAudioCapture").checked&&!recording&&!preparingRecording&&!recordStopPromise)
           startRecording().catch(error=>{
@@ -458,6 +475,7 @@
     surface.addEventListener("pointermove",event=>{
       const finger=touchFingers.get(event.pointerId);
       if(!finger)return;
+      if(finger.kind==="xy")return; // Group 2 changes only on a fresh tap.
       const point=touchPoint(event,finger.kind);
       if(finger.kind==="strings"||finger.kind==="keys"||finger.kind==="drums"){
         if(!point.pad)return;
@@ -503,7 +521,7 @@
       if(!finger)return;
       touchFingers.delete(event.pointerId);
       finger.pad?.classList.remove("pressed");
-      if(finger.started&&touchSession?.touch){
+      if(finger.started&&touchSession?.touch&&finger.kind!=="xy"){
         synth.touchOff(touchSession,finger.voice);
         captureTouchEvent("note-off",finger.mode,finger.voice);
         rememberTouchMelody("note-off",finger.mode,finger.voice);
