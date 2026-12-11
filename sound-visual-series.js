@@ -1,7 +1,7 @@
 
 (() => {
   "use strict";
-  const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  
   const keys="awsedftgyhuj";
   function create(canvas,host){
     const select=document.getElementById("visualSeries");
@@ -10,6 +10,13 @@
     const label=document.getElementById("fireworkSpecies");
     const voices=new Map(),contacts=new Map(),buttons=[];
     const renderers={};
+    let instrument="organ";
+    let layout=window.PikoInstrumentKeys.layout(instrument,host.engine);
+    let names=layout.map(key=>key.label);
+    const instrumentStorage="piko.visual.instrument-designs.v1";
+    let profiles={};
+    try{profiles=JSON.parse(localStorage.getItem(instrumentStorage)||"{}")||{};}
+    catch(error){host.error(error);}
     let serial=0;
     const engines={fireworks:window.PikoFireworks,cosmic:window.PikoCosmic,chromatic:window.PikoChromatic};
     const titles={fireworks:"Sound Firework",cosmic:"Cosmic Space",chromatic:"Chromatic Composition",off:"Sound Design"};
@@ -40,8 +47,15 @@
         if(Number.isInteger(data.editingKey)&&data.editingKey>=0&&data.editingKey<12)storedDesignKey=data.editingKey;
       }
     }catch(error){host.error(error);}
+    function saveProfile(){
+      profiles[instrument]={designs:designs.map(d=>({...d})),
+        assignments:[...assignments],editingKey};
+      try{localStorage.setItem(instrumentStorage,JSON.stringify(profiles));}
+      catch(error){host.error(error);}
+    }
     function saveDesigns(){
-      try{localStorage.setItem(designStorage,JSON.stringify({designs,editingKey}));}
+      saveProfile();
+      try{if(instrument==="organ")localStorage.setItem(designStorage,JSON.stringify({designs,editingKey}));}
       catch(error){host.error(error);}
     }
     function notifyDesign(){
@@ -184,8 +198,8 @@
 
     function persist(next,id,key=editingKey){
       const updated=[...assignments];updated[key]=id;
-      localStorage.setItem(storageKey,JSON.stringify({saved:next,selected:updated[0],assignments:updated,editingKey}));
-      saved=next;assignments=updated;selected=assignments[editingKey];
+      localStorage.setItem(storageKey,JSON.stringify({saved:next,selected:(instrument==="organ"?updated:profiles.organ?.assignments||[])[0]||"original",assignments:instrument==="organ"?updated:profiles.organ?.assignments||Array(12).fill("original"),editingKey:instrument==="organ"?editingKey:profiles.organ?.editingKey||0}));
+      saved=next;assignments=updated;selected=assignments[editingKey];saveProfile();
     }
 
     function refresh(){
@@ -213,7 +227,7 @@
       saveDesigns();notifyDesign();
       selected=assignments[editingKey];
       refresh();
-      status(noteNames[editingKey]+" · "+savedSelect.selectedOptions[0].textContent);
+      status(names[editingKey]+" · "+savedSelect.selectedOptions[0].textContent);
     });
 
     let storageError=false;
@@ -245,6 +259,11 @@
       }
     }catch(error){storageError=true;}
     if(storedDesignKey!==null)editingKey=storedDesignKey;
+    if(profiles.organ){
+      designs=Array.from({length:12},(_,i)=>normalizeDesign(profiles.organ.designs?.[i]));
+      assignments=Array.from({length:12},(_,i)=>profiles.organ.assignments?.[i]||"original");
+      editingKey=Math.max(0,Math.min(11,Number(profiles.organ.editingKey)||0));
+    }
     keySelect.value=String(editingKey);
     for(let i=0;i<12;i++)apply(assignments[i],i);
     if(!storageError){
@@ -268,11 +287,12 @@
     pasteButton.addEventListener("click",async()=>{
       if(pasteButton.disabled)return;
       pasteButton.disabled=true;
-      const targetKey=editingKey;
+      const targetKey=editingKey,targetInstrument=instrument;
       try{
         if(!navigator.clipboard?.readText)
           throw Error("Clipboard access unavailable in this browser");
         const raw=await navigator.clipboard.readText();
+        if(targetInstrument!==instrument)throw Error("Instrument changed; paste again for the selected instrument");
         if(!raw.trim())throw Error("Clipboard is empty");
         const data=JSON.parse(raw);
         validatePalette(data);
@@ -281,7 +301,7 @@
         if(existing){
           persist(saved,existing.id,targetKey);
           apply(existing.id,targetKey);
-          status(noteNames[targetKey]+" · Existing palette activated: "+existing.name);
+          status(names[targetKey]+" · Existing palette activated: "+existing.name);
           return;
         }
         const id=globalThis.crypto?.randomUUID?.()||
@@ -289,7 +309,7 @@
         const entry={id,name:uniqueName(data,[original,...saved]),palette:data,json:raw};
         persist([...saved,entry],id,targetKey);
         apply(id,targetKey);
-        status(noteNames[targetKey]+" · Saved and activated: "+entry.name);
+        status(names[targetKey]+" · Saved and activated: "+entry.name);
       }catch(error){
         status("Not saved: "+(error.name==="NotAllowedError"?
           "Allow clipboard access and click Paste JSON again.":error.message),true);
@@ -303,6 +323,24 @@
       return renderers[mode]||(renderers[mode]=
         engines[mode].create(canvas));
     }
+    function setInstrument(mode){
+      if(mode===instrument)return;
+      stop();
+      saveProfile();
+      instrument=mode;
+      layout=window.PikoInstrumentKeys.layout(mode,host.engine);
+      names=layout.map(key=>key.label);
+      const profile=profiles[mode];
+      designs=Array.from({length:12},(_,i)=>normalizeDesign(
+        profile?.designs?.[i]??(mode==="drums"?{...defaultDesign,attack:.005}:defaultDesign)
+      ));
+      assignments=Array.from({length:12},(_,i)=>profile?.assignments?.[i]||"original");
+      editingKey=Math.max(0,Math.min(11,Number(profile?.editingKey)||0));
+      keySelect.value=String(editingKey);
+      for(let i=0;i<12;i++)apply(assignments[i],i);
+      status("");
+      sync();notifyDesign();
+    }
     function sync(){
       const species=(engines[select.value]||engines.fireworks).names;
       heading.textContent=titles[select.value];
@@ -313,17 +351,18 @@
         keySelect.options[i].textContent=names[i]+" · "+species[i];
       }
       for(let i=0;i<12;i++){
+        buttons[i].querySelector("strong").textContent=names[i];
         buttons[i].querySelector("small").textContent=species[i];
         buttons[i].setAttribute("aria-pressed",String([...contacts.values()].some(v=>v.index===i)));
       }
       keyboard.hidden=false;
     }
     // A quiet modal tail is excited at each strike, independently of ADSR.
-    function exciteResonance(ctx,bus,index,duration,amplitude){
+    function exciteResonance(ctx,bus,frequency,duration,amplitude){
       if(duration<=0||amplitude<=0)return null;
       const t=ctx.currentTime;
       const end=t+duration;
-      const frequency=440*Math.pow(2,(60+index-69)/12);
+      
       const nodes=[];
       for(const [ratio,weight] of [[1,.7],[2,.22],[3,.08]]){
         const oscillator=ctx.createOscillator(),gain=ctx.createGain();
@@ -356,10 +395,10 @@
       if(!Number.isInteger(index)||index<0||index>=12)return;
       const contact={index,voice:null};
       contacts.set(input,contact);sync();
-      const design={...designs[index]};
+      const design={...designs[index]},key=layout[index],mode=instrument;
       try{
         const state=await host.audio();
-        if(contacts.get(input)!==contact)return;
+        if(contacts.get(input)!==contact||mode!==instrument||state.mode!==mode)return;
         if(voices.size>=24){
           const oldest=[...voices.values()].find(v=>v.released);
           if(oldest)dispose(oldest);
@@ -373,14 +412,14 @@
         output.connect(state.bus);
         session.mix.master.connect(output);
         session.mix.master.gain.value*=.28;
-        const v={index,session,token:++serial,born:state.ctx.currentTime,
+        const v={index,key,session,token:++serial,born:state.ctx.currentTime,
           design,output,started:state.ctx.currentTime,
           tailEnd:null,released:false,end:Infinity,resonance:null};
         contact.voice=v;
         voices.set(v.token,v);
-        host.engine.touchOn(session,0,60+index,index/11,.5);
+        host.engine.touchOn(session,0,key.pitch,key.x,key.y);
         const volume=Math.max(0,Math.min(1,Number(state.params.volume??100)/100));
-        v.resonance=exciteResonance(state.ctx,output,index,design.resonance,.065*volume);
+        v.resonance=exciteResonance(state.ctx,output,key.frequency,design.resonance,.065*volume);
         host.noteStarted?.(v);
       }catch(error){
         if(contact.voice)dispose(contact.voice);
@@ -470,7 +509,7 @@
         "Ready · Play a note";
     }
     sync();
-    return {start,release,stop,render,
+    return {start,release,stop,render,setInstrument,layout:()=>layout.map(key=>({...key})),
       isDesignActive:()=>true,
       design:()=>({...designs[editingKey]}),
       saveDesign(shape){
@@ -478,7 +517,7 @@
         saveDesigns();
       },
       snapshot:()=>[...voices.values()].map(v=>({
-        index:v.index,token:v.token,released:v.released,design:{...v.design},
+        index:v.index,key:{...v.key},token:v.token,released:v.released,design:{...v.design},
         resonance:resonanceLevel(v,v.session.ctx.currentTime),
         level:v.session.mix.envelope.valueAt(v.session.ctx.currentTime),
         phase:v.session.mix.envelope.phaseAt()

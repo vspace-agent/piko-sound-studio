@@ -302,6 +302,7 @@
         $("measuredDuration").textContent="Not measured";
       }
       instrument=mode;
+      visualSeries?.setInstrument(mode);
       shape=visualSeries?.isDesignActive()?visualSeries.design():{...instrumentEnvelopes.get(mode)};
       source={...params};
       pickerButton.textContent="Electronic Sound Lab · "+engine.modes.find(item=>item.id===mode).title;
