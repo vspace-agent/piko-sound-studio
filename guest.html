@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piko Sound Studio — Entrance</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#181818;color:#eee;font:15px system-ui,sans-serif}
+main{width:min(360px,calc(100% - 40px));padding:28px;border:1px solid #444;border-radius:12px;background:#222}
+h1{font-size:21px;font-weight:500;margin:0 0 8px}
+p{color:#bbb;line-height:1.5}
+input,button{width:100%;padding:12px;font:inherit;border:1px solid #555;border-radius:6px;margin-top:12px}
+input{background:#181818;color:white}
+button{background:#ded6bf;color:#222;cursor:pointer}
+#status{min-height:22px;font-size:13px;color:#e8ae91}
+</style>
+</head>
+<body>
+<main>
+<h1>Piko🐦 Sound Studio</h1>
+<p>Mushroom House 🍄 Studio</p>
+<form id="entrance">
+<label for="passcode">Guest passcode</label>
+<input id="passcode" type="password" required autocomplete="off" autofocus>
+<button type="submit">Enter Studio</button>
+<p id="status" role="status" aria-live="polite"></p>
+</form>
+<p>Cloud processing and saving require a paired device.</p>
+</main>
+<script>
+"use strict";
+const expected="83a18b1d7272b144427cc9096a37957700f5f697913dc3def1dc0ed62ce9d114";
+const allowed=new Set(["index.html","electronic-sound-lab.html","record-library.html","sound-design-lab.html","visual-analyzer.html"]);
+const params=new URLSearchParams(location.search);
+document.getElementById("entrance").addEventListener("submit",async event=>{
+    event.preventDefault();
+    const input=document.getElementById("passcode");
+    const status=document.getElementById("status");
+    try {
+        const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input.value));
+        const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+        if(digest!==expected){
+            status.textContent="Incorrect passcode.";
+            input.select();
+            return;
+        }
+        sessionStorage.setItem("piko.guest.access.v1",expected);
+        const next=params.get("next");
+        const destination=new URL(allowed.has(next)?next:"index.html",location.href);
+        destination.search=params.get("query")||"";
+        destination.hash=params.get("fragment")||"";
+        location.replace(destination.href);
+    } catch(error){
+        status.textContent="Please open the studio over HTTPS with browser storage enabled.";
+    }
+});
+</script>
+</body>
+</html>

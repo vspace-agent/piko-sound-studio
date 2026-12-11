@@ -30,7 +30,7 @@ function updateButtons() {
   waveform.setLocked(recordingPending || !!recorder || busy || pastePending);
 
   const ready = editorMode === "voice" ? !!selectedVoice : !!selectedProcessor && paired;
-  $("transform-btn").disabled = !source || !waveform.selection || !ready || recordingPending || !!recorder || busy || pastePending;
+  $("transform-btn").disabled = !paired || !source || !waveform.selection || !ready || recordingPending || !!recorder || busy || pastePending;
   $("stretch-factor").disabled = busy;
   $("output-format").disabled = busy;
   $("record-btn").disabled = recordingPending || pastePending || busy || saving || (!!recorder && recorder.state !== "recording");
@@ -267,8 +267,8 @@ $("transform-btn").onclick = async () => {
   const soundart = editorMode === "soundart";
   const choice = soundart ? selectedProcessor : selectedVoice;
   if (!source || !choice || busy) return;
-  if (soundart && !paired) {
-    message("Pair this device before using SoundArt Lab.", true);
+  if (!paired) {
+    message("Pair this device before using cloud audio processing.", true);
     return;
   }
   busy = true;
@@ -305,7 +305,7 @@ $("transform-btn").onclick = async () => {
     }
     const endpoint = soundart ? "/api/soundart/transform?" : "/api/transform?";
     const headers = {"Content-Type": "application/octet-stream"};
-    if (soundart) headers.Authorization = "Bearer " + deviceToken;
+    headers.Authorization = "Bearer " + deviceToken;
     const response = await fetch(API + endpoint + params, {
       method: "POST",
       body: upload,
@@ -362,7 +362,7 @@ function renderPairing(text) {
 async function checkPairing() {
   if (!deviceToken) {
     paired = false;
-    renderPairing("Not paired. Processing and local downloads remain available.");
+    renderPairing("Not paired. Browser-local instruments and local downloads remain available. Pair this device for cloud processing.");
     return;
   }
   pairingBusy = true;
@@ -380,7 +380,7 @@ async function checkPairing() {
     } else {
       throw Error("Pairing service temporarily unavailable.");
     }
-    renderPairing(paired ? "Device paired." : "Pair this device to save audio.");
+    renderPairing(paired ? "Device paired." : "Pair this device for cloud processing and saving.");
   } catch (e) {
     paired = false;
     renderPairing(e.message);
