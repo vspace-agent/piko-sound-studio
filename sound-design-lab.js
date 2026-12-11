@@ -37,8 +37,9 @@
   const historyLimit=12000;
 
   function beginMeasurement(voice){
+    finishMeasurement(true);
     measurement={
-      voice,origin:voice.started,releaseAt:null,
+      voice,origin:voice.started,releaseAt:null,design:voice.design||null,
       firstAudible:null,lastAudible:null,history:[],
       finished:false,interrupted:false,lastSample:-Infinity
     };
@@ -423,8 +424,9 @@
 
   function drawEnvelope(){
     const {g,w,h}=canvasContext($("envelopeGraph"));
+    const chartShape=measurement?.design||shape;
     const left=27,right=w-12,top=10,bottom=h-19;
-    const transition=shape.attack+shape.decay+shape.release;
+    const transition=chartShape.attack+chartShape.decay+chartShape.release;
     $("transitionDuration").textContent=transition.toFixed(3)+" s";
     const m=measurement;
     const elapsed=m&&ctx
@@ -432,10 +434,10 @@
       :0;
     const releaseAt=m?.releaseAt===null||!m
       ?null:Math.max(0,m.releaseAt-m.origin);
-    const attackEnd=shape.attack;
-    const decayEnd=attackEnd+shape.decay;
+    const attackEnd=chartShape.attack;
+    const decayEnd=attackEnd+chartShape.decay;
     const gateEnd=releaseAt===null?Math.max(decayEnd,elapsed):releaseAt;
-    const required=Math.max(transition,elapsed,gateEnd+shape.release);
+    const required=Math.max(transition,elapsed,gateEnd+chartShape.release);
     const step=required<=5?1:required<=20?5:required<=60?10:30;
     const domain=Math.max(5,Math.ceil(required/step)*step);
     const x=t=>left+(right-left)*t/domain;
@@ -484,8 +486,8 @@
     // Sustain has no invented duration; release awaits note-off.
     if(!m){
       line([[0,0],[attackEnd,1]],"#d7e8e8",3);
-      line([[attackEnd,1],[decayEnd,shape.sustain]],"#d7e8e8",3);
-      line([[decayEnd,shape.sustain],[domain,shape.sustain]],"#d7e8e8",2,true);
+      line([[attackEnd,1],[decayEnd,chartShape.sustain]],"#d7e8e8",3);
+      line([[decayEnd,chartShape.sustain],[domain,chartShape.sustain]],"#d7e8e8",2,true);
       g.fillStyle="#a5b7c1";
 
     }else{
@@ -553,7 +555,9 @@
       $("phase").textContent=[...voices].some(v=>v.releaseEnd>ctx.currentTime)
         ?"Release":"Reverb tail";
     }else{
-      $("phase").textContent="Ready";
+      $("phase").textContent=measurement?.design&&!measurement.finished
+        ?measurement.voice.session.mix.envelope.phaseAt()
+        :"Ready";
     }
 
     const external=embedded()?.snapshot();
@@ -590,10 +594,27 @@
     engine,
     async audio(){
       const ready=ensureAudio();
-      stopAudition();
+      if(active||pending||voices.size)stopAudition();
       await embedded()?.stop();
       await ready;
       return {ctx,bus,mode:instrument,params:{...source},shape:{...shape}};
+    },
+    noteStarted(voice){
+      voice.splitter=ctx.createChannelSplitter(2);
+      voice.output.connect(voice.splitter);
+      voice.stereoMeter=[0,1].map(index=>{
+        const meter=ctx.createAnalyser();
+        meter.fftSize=2048;
+        voice.splitter.connect(meter,index);
+        return {analyser:meter,data:new Float32Array(meter.fftSize)};
+      });
+      beginMeasurement(voice);
+    },
+    noteReleased(voice){
+      if(measurement?.voice===voice)measurement.releaseAt=ctx.currentTime;
+    },
+    noteDisposed(voice){
+      if(measurement?.voice===voice)finishMeasurement(ctx.currentTime<voice.end);
     },
     designChanged(design){
       shape=design?{...design}:{...instrumentEnvelopes.get(instrument)};

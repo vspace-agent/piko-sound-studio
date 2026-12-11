@@ -319,8 +319,8 @@
       keyboard.hidden=select.value==="off";
     }
     // A quiet modal tail is excited at each strike, independently of ADSR.
-    function exciteResonance(ctx,bus,index,duration){
-      if(duration<=0)return null;
+    function exciteResonance(ctx,bus,index,duration,amplitude){
+      if(duration<=0||amplitude<=0)return null;
       const t=ctx.currentTime;
       const end=t+duration;
       const frequency=440*Math.pow(2,(60+index-69)/12);
@@ -330,8 +330,9 @@
         oscillator.type="sine";
         oscillator.frequency.value=frequency*ratio;
         gain.gain.setValueAtTime(0,t);
-        gain.gain.linearRampToValueAtTime(.022*weight,t+.005);
-        gain.gain.exponentialRampToValueAtTime(.000001,Math.max(t+.006,end));
+        gain.gain.linearRampToValueAtTime(amplitude*weight,t+.005);
+        gain.gain.exponentialRampToValueAtTime(amplitude*weight*.01,Math.max(t+.006,end-.02));
+        gain.gain.linearRampToValueAtTime(0,Math.max(t+.007,end));
         oscillator.connect(gain);gain.connect(bus);
         oscillator.start(t);oscillator.stop(Math.max(t+.007,end+.01));
         nodes.push({oscillator,gain});
@@ -340,11 +341,15 @@
     }
     function dispose(v){
       voices.delete(v.token);
+      host.noteDisposed?.(v);
       if(v.session)host.engine.dispose(v.session);
       for(const {oscillator,gain} of v.resonance?.nodes||[]){
         try{oscillator.stop();}catch{}
         oscillator.disconnect();gain.disconnect();
       }
+      v.splitter?.disconnect();
+      for(const meter of v.stereoMeter||[])meter.analyser.disconnect();
+      v.output?.disconnect();
     }
     async function start(index,input){
       if(contacts.has(input)||select.value==="off")return;
@@ -361,17 +366,22 @@
           else{contacts.delete(input);sync();return;}
         }
         const session=host.engine.createTouchSession(
-          state.ctx,state.mode,state.params,{envelope:design}
+          state.ctx,state.mode,state.params,{envelope:design,externalGate:true}
         );
         session.mix.master.disconnect();
-        session.mix.master.connect(state.bus);
+        const output=state.ctx.createGain();
+        output.connect(state.bus);
+        session.mix.master.connect(output);
         session.mix.master.gain.value*=.28;
         const v={index,session,token:++serial,born:state.ctx.currentTime,
-          design,released:false,end:Infinity,resonance:null};
+          design,output,started:state.ctx.currentTime,
+          tailEnd:null,released:false,end:Infinity,resonance:null};
         contact.voice=v;
         voices.set(v.token,v);
         host.engine.touchOn(session,0,60+index,index/11,.5);
-        v.resonance=exciteResonance(state.ctx,state.bus,index,design.resonance);
+        const volume=Math.max(0,Math.min(1,Number(state.params.volume??100)/100));
+        v.resonance=exciteResonance(state.ctx,output,index,design.resonance,.065*volume);
+        host.noteStarted?.(v);
       }catch(error){
         if(contact.voice)dispose(contact.voice);
         contacts.delete(input);sync();host.error(error);
@@ -384,15 +394,18 @@
       const v=contact.voice;
       if(!v||v.released)return;
       host.engine.touchOff(v.session,0);
+      if(v.session.mix.envelope.state==="held")v.session.mix.envelope.noteOff();
       v.released=true;
       v.end=Math.max(v.resonance?.end||0,v.session.ctx.currentTime+
         v.session.mix.envelope.settings.release+
         Math.max(.08,host.engine.spaceTail(v.session.params.space))+.15);
+      v.tailEnd=v.end;
+      host.noteReleased?.(v);
     }
     function resonanceLevel(v,now){
       const duration=v.design.resonance;
       if(!duration||now>=v.born+duration)return 0;
-      return .16*Math.exp(-9*Math.max(0,now-v.born)/duration);
+      return .16*Math.exp(-Math.log(100)*Math.max(0,now-v.born)/duration);
     }
     function stop(){
       contacts.clear();

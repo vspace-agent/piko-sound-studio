@@ -1387,6 +1387,7 @@
   function createTouchSession(ctx,mode,params,options={}) {
     const session=createSession(ctx,mode,params,options);
     session.repertoire=null;
+    session.externalGate=options.externalGate===true;
     // Contacts describe fingers; sounding holds independent acoustic events.
     session.touch={voices:new Map(),sounding:new Map(),retiring:new Set(),serial:0};
     if(!session.continuous){
@@ -1455,8 +1456,9 @@
     if(voice.releasing&&!immediate) return;
     voice.releasing=true;
     const now=session.ctx.currentTime;
-    const release=immediate?.025:voice.release;
-    if(voice.output){
+    const externalGate=session.externalGate&&!immediate&&!!session.mix.envelope;
+    const release=immediate?.025:externalGate?session.mix.envelope.settings.release:voice.release;
+    if(voice.output&&!externalGate){
       voice.output.gain.cancelScheduledValues(now);
       voice.output.gain.setTargetAtTime(0,now,release/4);
     }
@@ -1501,7 +1503,10 @@
     if(!voice) return;
     session.touch.voices.delete(id);
     if(!session.touch.voices.size)session.mix.envelope?.noteOff();
-    if(session.continuous){touchExpression(session);return;}
+    if(session.continuous){
+      if(!session.externalGate||immediate||session.touch.voices.size)touchExpression(session);
+      return;
+    }
     releaseTouchVoice(session,voice,immediate);
   }
 
