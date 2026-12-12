@@ -39,10 +39,10 @@
         speed*=.65+r()*.35;
       }
       if(index===8){
-        a=Math.PI+r()*Math.PI;
+        a=r()*TAU;
         const arc=.72+r()*.28;
         vx=Math.cos(a)*arc*.95;
-        vy=Math.sin(a)*arc*1.35;
+        vy=Math.sin(a)*arc*.85-.42;
         speed*=.85+r()*.3;
       }
       if(index===9)speed*=.45+r()*.65;
@@ -120,12 +120,12 @@
         const orbit=i*TAU/12;
         const cx=w*.5+Math.cos(orbit)*w*.22*b.spread;
         const cy=h*(i===8?.46:.49)+Math.sin(orbit)*h*.13*b.spread;
-        // Fit the first 1.8 seconds of the visible trajectory.
+        // Fit the complete particle lifetime, including descending tails.
         if(!b.bounds){
           let left=0,right=0,top=0,bottom=0;
           for(const p of b.stars){
-            for(let k=1;k<=32;k++){
-              const t=Math.min(p.life,1.8)*k/32;
+            for(let k=0;k<=64;k++){
+              const t=p.life*k/64;
               const [x,y]=position(p,t,i);
               left=Math.min(left,x);right=Math.max(right,x);
               top=Math.min(top,y);bottom=Math.max(bottom,y);
@@ -134,13 +134,13 @@
           b.bounds={left,right,top,bottom};
         }
         const {left,right,top,bottom}=b.bounds;
-        const margin=14*dpr;
-        const scale=Math.min(
+        const margin=16*dpr;
+        const scale=Math.max(0,Math.min(
           (cx-margin)/Math.max(.01,-left),
           (w-cx-margin)/Math.max(.01,right),
           (cy-margin)/Math.max(.01,-top),
           (h-cy-margin)/Math.max(.01,bottom)
-        )*(1-.40*b.spread);
+        ))*(1-.40*b.spread);
         const launch=.16;
         if(age<launch){
           const y=cy+(h*.83-cy)*(1-age/launch);

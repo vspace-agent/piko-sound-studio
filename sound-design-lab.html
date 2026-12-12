@@ -5,7 +5,7 @@
 <script src="guest-access.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=touch-performance-1">
+<link rel="stylesheet" href="sound-design-lab.css?v=performance-envelope-1">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-acoustic-v33.js?v=4106870c7739" defer></script>
 <script src="electronic-repertoire-v33.js?v=7e62c51d3d57" defer></script>
@@ -14,12 +14,12 @@
 
 <script src="sound-cosmic-geometry.js?v=visual-series-1" defer></script>
 <script src="sound-cosmic.js?v=individual-design-2" defer></script>
-<script src="sound-fireworks-v2.js?v=individual-design-2" defer></script>
+<script src="sound-fireworks-v2.js?v=performance-envelope-1" defer></script>
 <script src="sound-chromatic-defaults.js?v=chromatic-3" defer></script>
 <script src="sound-chromatic.js?v=palette-repair-1" defer></script>
 <script src="sound-instrument-keys.js?v=adaptive-1" defer></script>
 <script src="sound-visual-series.js?v=adaptive-1" defer></script>
-<script src="sound-design-lab.js?v=touch-performance-1" defer></script>
+<script src="sound-design-lab.js?v=performance-envelope-1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
@@ -38,6 +38,16 @@
   <section class="visual-stage" aria-label="Sound performance">
     <div class="visual-surface">
       <canvas id="fireworkCanvas" aria-label="Live musical visual compositions"></canvas>
+      <aside class="performance-envelope" aria-label="Live ADSR measurement">
+        <div class="visual-envelope">
+          <span class="instrument-label">ENVELOPE · GAIN / RMS</span>
+          <canvas id="envelopeGraph" aria-label="ADSR gain and measured amplitude over time"></canvas>
+        </div>
+        <div class="visual-metrics">
+        <div><span>ADSR · A+D+R</span><output id="transitionDuration">—</output></div>
+        <div><span>AUDIBLE · −60 dBFS</span><output id="measuredDuration">Not measured</output></div>
+      </div>
+      </aside>
     </div>
     <div class="stage-transport">
       <div id="visualKeyboard" role="group" aria-label="Twelve instrument-specific playable keys"></div>
@@ -92,15 +102,9 @@
           <span class="instrument-label">LIVE SIGNAL · PCM</span>
           <canvas id="waveform" aria-label="Live output waveform"></canvas>
         </div>
-        <div class="visual-envelope">
-          <span class="instrument-label">ENVELOPE · GAIN / RMS</span>
-          <canvas id="envelopeGraph" aria-label="ADSR gain and measured amplitude over time"></canvas>
-        </div>
+        
       </div>
-        <div class="visual-metrics">
-        <div><span>ADSR · A+D+R</span><output id="transitionDuration">—</output></div>
-        <div><span>AUDIBLE · −60 dBFS</span><output id="measuredDuration">Not measured</output></div>
-      </div>
+        
         <p id="status" role="status">Ready to play.</p>
       </div>
     </section>

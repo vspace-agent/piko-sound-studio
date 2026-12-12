@@ -592,3 +592,34 @@ main.studio{
   #visualKeyboard .visual-note{height:44px;min-height:44px;}
   #visualKeyboard .visual-note strong{font-size:11px;}
 }
+
+/* Always-visible live envelope, without expanding the keyboard. */
+.performance-envelope{
+  position:absolute;
+  right:max(12px,env(safe-area-inset-right));
+  bottom:12px;
+  width:min(340px,calc(100% - 24px));
+  box-sizing:border-box;
+  padding:8px 10px;
+  border-radius:8px;
+  background:rgba(8,13,20,.48);
+  color:#dce5e8;
+  pointer-events:none;
+}
+.performance-envelope #envelopeGraph{
+  height:76px;width:100%;background:transparent;
+}
+.performance-envelope .visual-metrics{
+  position:static;inset:auto;margin-top:4px;
+  padding-top:5px;
+}
+.performance-envelope .instrument-label{font-size:10px;}
+.settings-diagnostics .visual-instruments{grid-template-columns:1fr;}
+@media(max-width:600px){
+  .performance-envelope{width:min(270px,calc(100% - 24px));}
+  .performance-envelope #envelopeGraph{height:64px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .performance-envelope{width:min(250px,40%);bottom:6px;padding:5px 8px;}
+  .performance-envelope #envelopeGraph{height:54px;}
+}

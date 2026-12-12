@@ -388,7 +388,6 @@
   }
 
   function drawEnvelope(){
-    if(!settings.open)return;
     const {g,w,h}=canvasContext($("envelopeGraph"));
     const chartShape=measurement?.design||shape;
     const left=27,right=w-12,top=10,bottom=h-19;
