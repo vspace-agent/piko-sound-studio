@@ -22,12 +22,9 @@
     const titles={fireworks:"Sound Firework",cosmic:"Cosmic Space",chromatic:"Chromatic Composition",off:"Sound Design"};
     const config=document.getElementById("chromaticConfig");
     const configStatus=document.getElementById("chromaticConfigStatus");
-    const savedSelect=document.getElementById("chromaticSaved");
     const pasteButton=document.getElementById("chromaticPaste");
-    const storageKey="piko.chromatic.saved-palettes.v1";
     const rules=window.PikoChromaticDefaults.rules;
-    let saved=[],selected="original",editingKey=0;
-    let assignments=Array(12).fill("original");
+    let editingKey=0;
     const keySelect=document.getElementById("chromaticKey");
     const designStorage="piko.visual.key-designs.v1";
     const defaultDesign={...window.SoundEnvelope.defaults,resonance:0};
@@ -49,7 +46,7 @@
     }catch(error){host.error(error);}
     function saveProfile(){
       profiles[instrument]={designs:designs.map(d=>({...d})),
-        assignments:[...assignments],editingKey};
+        editingKey};
       try{localStorage.setItem(instrumentStorage,JSON.stringify(profiles));}
       catch(error){host.error(error);}
     }
@@ -196,127 +193,104 @@
       configStatus.dataset.error=String(error);
     }
 
-    function persist(next,id,key=editingKey){
-      const updated=[...assignments];updated[key]=id;
-      localStorage.setItem(storageKey,JSON.stringify({saved:next,selected:(instrument==="organ"?updated:profiles.organ?.assignments||[])[0]||"original",assignments:instrument==="organ"?updated:profiles.organ?.assignments||Array(12).fill("original"),editingKey:instrument==="organ"?editingKey:profiles.organ?.editingKey||0}));
-      saved=next;assignments=updated;selected=assignments[editingKey];saveProfile();
+    // Color Board owns the catalogue. Performance colors are memory-only.
+    const vaultBase="https://raw.githubusercontent.com/vspace-agent/piko-color-board-library/library/";
+    let cataloguePromise=null;
+    const vaultCache=new Map();
+    let activePalette=original.palette;
+    let activeName="Original";
+    let lastBoard=null;
+    let colorGeneration=0;
+
+    async function readVault(path){
+      const response=await fetch(vaultBase+path,{signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw Error("Color Vault unavailable");
+      return response.json();
     }
 
-    function refresh(){
-      savedSelect.replaceChildren();
-      for(const entry of [original,...saved]){
-        const option=document.createElement("option");
-        option.value=entry.id;
-        option.textContent=entry.name;
-        savedSelect.append(option);
+    function catalogue(){
+      if(!cataloguePromise){
+        cataloguePromise=readVault("index.json").then(index=>{
+          if(index.version!==1||!Array.isArray(index.boards))
+            throw Error("Invalid Color Vault catalogue");
+          const boards=[...new Map(index.boards.filter(
+            board=>/^[a-f0-9]{64}$/.test(board.id)
+          ).map(board=>[board.id,board])).values()];
+          if(!boards.length)throw Error("Color Vault is empty");
+          return boards;
+        }).catch(error=>{
+          cataloguePromise=null;
+          throw error;
+        });
       }
-      savedSelect.value=selected;
+      return cataloguePromise;
     }
 
-    function apply(id,key=editingKey){
-      const entry=[original,...saved].find(p=>p.id===id)||original;
-      window.PikoChromatic.configure(normalizePalette(entry.palette),rules,key);
-      assignments[key]=entry.id;
-      selected=assignments[editingKey];
-      refresh();
-      return entry;
+    function activatePalette(data,name){
+      const normalized=normalizePalette(data);
+      window.PikoChromatic.configure(normalized,rules);
+      activePalette=data;
+      activeName=name;
+      status(name);
+    }
+
+    async function randomizePalette(){
+      const generation=++colorGeneration;
+      status("Choosing a Color Vault palette…");
+      try{
+        const boards=await catalogue();
+        if(generation!==colorGeneration)return;
+        const alternatives=boards.filter(board=>board.id!==lastBoard);
+        const pool=alternatives.length?alternatives:boards;
+        const board=pool[Math.floor(Math.random()*pool.length)];
+        let data=vaultCache.get(board.id);
+        if(!data){
+          data=await readVault("boards/"+board.id+"/analysis.json");
+          validatePalette(data);
+          vaultCache.set(board.id,data);
+        }
+        if(generation!==colorGeneration)return;
+        activatePalette(data,"Color Vault · "+paletteName(data));
+        lastBoard=board.id;
+      }catch(error){
+        if(generation===colorGeneration)
+          status("Color Vault unavailable · keeping "+activeName,true);
+      }
     }
 
     keySelect.addEventListener("change",()=>{
       editingKey=Number(keySelect.value);
       saveDesigns();notifyDesign();
-      selected=assignments[editingKey];
-      refresh();
-      status(names[editingKey]+" · "+savedSelect.selectedOptions[0].textContent);
     });
 
-    let storageError=false;
-    try{
-      const data=JSON.parse(localStorage.getItem(storageKey)||"null");
-      if(data&&Array.isArray(data.saved)){
-        const migrated=[];
-        const aliases=new Map();
-        const fingerprints=new Map([[paletteFingerprint(original.palette),"original"]]);
-        for(const entry of data.saved){
-          try{
-            validatePalette(entry.palette);
-            if(typeof entry.id!=="string"||entry.id==="original")continue;
-            const fingerprint=paletteFingerprint(entry.palette);
-            if(fingerprints.has(fingerprint)){
-              aliases.set(entry.id,fingerprints.get(fingerprint));
-              continue;
-            }
-            fingerprints.set(fingerprint,entry.id);
-            migrated.push({...entry,name:uniqueName(entry.palette,[original,...migrated])});
-          }catch{}
-        }
-        saved=migrated;
-        assignments=Array.from({length:12},(_,i)=>
-           typeof data.assignments?.[i]==="string"?data.assignments[i]:data.selected||"original");
-         assignments=assignments.map(id=>aliases.get(id)||id);
-         editingKey=Number.isInteger(data.editingKey)&&data.editingKey>=0&&data.editingKey<12?data.editingKey:0;
-         selected=assignments[editingKey];
-      }
-    }catch(error){storageError=true;}
     if(storedDesignKey!==null)editingKey=storedDesignKey;
     if(profiles.organ){
       designs=Array.from({length:12},(_,i)=>normalizeDesign(profiles.organ.designs?.[i]));
-      assignments=Array.from({length:12},(_,i)=>profiles.organ.assignments?.[i]||"original");
       editingKey=Math.max(0,Math.min(11,Number(profiles.organ.editingKey)||0));
     }
     keySelect.value=String(editingKey);
-    for(let i=0;i<12;i++)apply(assignments[i],i);
-    if(!storageError){
-      try{persist(saved,assignments[editingKey],editingKey);}
-      catch{storageError=true;}
-    }
-    if(storageError)status("Saved JSON storage unavailable.",true);
-
-    savedSelect.addEventListener("change",()=>{
-      const previous=selected;
-      try{
-        persist(saved,savedSelect.value);
-        const entry=apply(selected);
-        status("Active: "+entry.name);
-      }catch(error){
-        apply(previous);
-        status("Selection could not be saved.",true);
-      }
-    });
+    activatePalette(original.palette,"Original");
 
     pasteButton.addEventListener("click",async()=>{
       if(pasteButton.disabled)return;
       pasteButton.disabled=true;
-      const targetKey=editingKey,targetInstrument=instrument;
+      const generation=++colorGeneration;
       try{
         if(!navigator.clipboard?.readText)
           throw Error("Clipboard access unavailable in this browser");
         const raw=await navigator.clipboard.readText();
-        if(targetInstrument!==instrument)throw Error("Instrument changed; paste again for the selected instrument");
+        if(generation!==colorGeneration)return;
         if(!raw.trim())throw Error("Clipboard is empty");
         const data=JSON.parse(raw);
-        validatePalette(data);
-        const fingerprint=paletteFingerprint(data);
-        const existing=[original,...saved].find(e=>paletteFingerprint(e.palette)===fingerprint);
-        if(existing){
-          persist(saved,existing.id,targetKey);
-          apply(existing.id,targetKey);
-          status(names[targetKey]+" · Existing palette activated: "+existing.name);
-          return;
-        }
-        const id=globalThis.crypto?.randomUUID?.()||
-          ("palette-"+Date.now()+"-"+Math.random().toString(36).slice(2,8));
-        const entry={id,name:uniqueName(data,[original,...saved]),palette:data,json:raw};
-        persist([...saved,entry],id,targetKey);
-        apply(id,targetKey);
-        status(names[targetKey]+" · Saved and activated: "+entry.name);
+        activatePalette(data,"Temporary · "+paletteName(data));
       }catch(error){
-        status("Not saved: "+(error.name==="NotAllowedError"?
-          "Allow clipboard access and click Paste JSON again.":error.message),true);
+        if(generation===colorGeneration)
+          status("Palette unchanged · "+error.message,true);
       }finally{
         pasteButton.disabled=false;
       }
     });
+
     function renderer(){
       const mode=select.value;
       if(mode==="off")return null;
@@ -334,11 +308,9 @@
       designs=Array.from({length:12},(_,i)=>normalizeDesign(
         profile?.designs?.[i]??(mode==="drums"?{...defaultDesign,attack:.005}:defaultDesign)
       ));
-      assignments=Array.from({length:12},(_,i)=>profile?.assignments?.[i]||"original");
       editingKey=Math.max(0,Math.min(11,Number(profile?.editingKey)||0));
       keySelect.value=String(editingKey);
-      for(let i=0;i<12;i++)apply(assignments[i],i);
-      status("");
+      status(activeName);
       sync();notifyDesign();
     }
     function sync(){
@@ -509,7 +481,7 @@
         "Ready · Play a note";
     }
     sync();
-    return {start,release,stop,render,setInstrument,layout:()=>layout.map(key=>({...key})),
+    return {start,release,stop,render,setInstrument,randomizePalette,layout:()=>layout.map(key=>({...key})),
       isDesignActive:()=>true,
       design:()=>({...designs[editingKey]}),
       saveDesign(shape){

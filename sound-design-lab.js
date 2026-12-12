@@ -283,7 +283,10 @@
   const settings=$("performanceSettings");
   const settingsButton=$("openPerformanceSettings");
   settingsButton.addEventListener("click",()=>{
-    if(!settings.open)settings.show();
+    if(!settings.open){
+      settings.show();
+      visualSeries?.randomizePalette();
+    }
     settingsButton.setAttribute("aria-expanded","true");
     drawEnvelope();
   });
