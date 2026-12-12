@@ -152,11 +152,47 @@
     drawEnvelope();
   }
 
+  const audioActivation=document.createElement("button");
+  audioActivation.type="button";
+  audioActivation.id="enablePerformanceAudio";
+  audioActivation.textContent="Enable Sound";
+  document.body.append(audioActivation);
+  audioActivation.addEventListener("click",async()=>{
+    audioActivation.disabled=true;
+    try{
+      const ready=ensureAudio();
+      if(ctx&&ctx.state!=="running"){
+        const source=ctx.createBufferSource();
+        source.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+        source.connect(ctx.destination);
+        source.onended=()=>source.disconnect();
+        source.start();
+      }
+      await ready;
+      audioActivation.hidden=ctx.state==="running";
+    }catch(error){
+      status(error.message);
+    }finally{
+      audioActivation.disabled=false;
+    }
+  });
+
   async function ensureAudio(){
+    // Request media playback rather than the default ambient audio session.
+    // Unsupported browsers retain their existing Web Audio behavior.
+    if(navigator.audioSession){
+      try{
+        if(navigator.audioSession.type!=="playback")
+          navigator.audioSession.type="playback";
+      }catch(_){}
+    }
     if(!ctx){
       const AudioContext=window.AudioContext||window.webkitAudioContext;
       if(!AudioContext)throw new Error("Web Audio is unavailable.");
       ctx=new AudioContext();
+      ctx.addEventListener("statechange",()=>{
+        audioActivation.hidden=ctx.state==="running";
+      });
       bus=ctx.createGain();
       bus.gain.value=0.8;
       analyser=ctx.createAnalyser();

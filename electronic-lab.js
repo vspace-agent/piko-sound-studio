@@ -375,8 +375,12 @@
         pad.type="button";pad.dataset.note=String(note);pad.className="piko-touch-pad";
         pad.textContent=kind==="drums"?["Kick","Snare","Hi-hat"][i]:
           touchNoteNames[note%12]+(Math.floor(note/12)-1);
-        if(kind==="keys"&&[1,3,6,8,10].includes(note%12))
-          pad.classList.add("sharp");
+        if(kind==="keys"){
+          const sharp=[1,3,6,8,10].includes(note%12);
+          const whiteBefore=notes.slice(0,i).filter(n=>![1,3,6,8,10].includes(n%12)).length;
+          if(sharp)pad.classList.add("sharp");
+          pad.style.setProperty("--key-left",((whiteBefore-(sharp?.32:0))/8*100)+"%");
+        }
         surface.append(pad);
       });
     }

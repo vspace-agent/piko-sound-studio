@@ -651,3 +651,21 @@ body.native-instrument #soundPicker:not([open]) #electronicLabFrame{
     inset:48px 16px 76px;
   }
 }
+
+/* First-use audio permission, separate from musical note gestures. */
+#enablePerformanceAudio {
+  position:fixed;
+  z-index:220;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  min-height:48px;
+  padding:12px 24px;
+  border:1px solid rgba(255,255,255,.65);
+  border-radius:8px;
+  background:#17232e;
+  color:white;
+  font:inherit;
+  box-shadow:0 4px 24px #0008;
+}
+#enablePerformanceAudio[hidden] {display:none!important;}

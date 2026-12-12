@@ -940,3 +940,48 @@ html.native-performance #touchPanel #touchStopAll {
   border-radius:5px;
   min-height:32px;
 }
+
+/* Compact performance keyboard; standalone instrument controls are unchanged. */
+html.native-performance #touchPanel #touchStopAll {
+  display:none!important;
+}
+html.native-performance #touchPanel:has(#touchSurface[data-kind="keys"]) {
+  justify-content:flex-end;
+}
+html.native-performance #touchPanel #touchSurface[data-kind="keys"] {
+  position:relative;
+  display:block;
+  flex:0 0 auto;
+  width:100%;
+  height:clamp(96px,19dvh,156px);
+  min-height:0;
+  max-height:40%;
+  gap:0;
+}
+html.native-performance #touchPanel #touchSurface[data-kind="keys"] .piko-touch-pad {
+  position:absolute;
+  top:0;
+  left:var(--key-left);
+  width:12.5%;
+  height:100%;
+  min-width:0;
+  padding:0 0 7px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  border:1px solid rgba(255,255,255,.55);
+  border-radius:0 0 5px 5px;
+  background:rgba(255,255,255,.12)!important;
+  font-size:11px;
+  z-index:1;
+}
+html.native-performance #touchPanel #touchSurface[data-kind="keys"] .piko-touch-pad.sharp {
+  width:8%;
+  height:62%;
+  border:1px solid rgba(255,255,255,.5);
+  background:rgba(12,19,27,.88)!important;
+  z-index:2;
+}
+html.native-performance #touchPanel #touchSurface[data-kind="keys"] .piko-touch-pad.pressed {
+  background:rgba(220,237,255,.55)!important;
+}
