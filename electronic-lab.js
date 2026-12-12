@@ -1023,13 +1023,18 @@
     gestureUnlockAudio();
     return live;
   }
+  let embeddedPreviewEnabled=true;
+  let embeddedPreviewGeneration=0;
   async function startChannel(mode) {
+    if(host&&!embeddedPreviewEnabled)return;
+    const previewGeneration=embeddedPreviewGeneration;
     if(live?.channels.has(mode)) return;
     const state=await ensureAudio();
     // Begin automatic JSON capture before registering the first playing channel.
     // Otherwise it appears in initialPlaying AND as a duplicate start event.
     if(el("autoPerformanceCapture").checked&&!capturingPerformance&&!replay)
       await beginPerformance();
+    if(host&&(!embeddedPreviewEnabled||previewGeneration!==embeddedPreviewGeneration||state!==live))return;
     const session=connectSession(state.ctx,state.bus,mode);
     try { scheduleSession(session,state.ctx.currentTime+0.12); }
     catch(error) { synth.dispose(session);throw error; }
@@ -1074,6 +1079,7 @@
     }).catch(showLiveError);
   }
   function runPadSingle(tap){
+    if(host&&!embeddedPreviewEnabled)return;
     // Selection happens synchronously on pointerdown. A delayed playback
     // action must not steal selection from a newer instrument tap.
     if(!synth.modes.some(mode=>mode.id===tap.mode))return;
@@ -1501,6 +1507,16 @@
     window.PikoEmbeddedLab={
       select(mode){selectPad(synth.modes.find(item=>item.id===mode));},
       stop:stopLive,
+      async previewEnabled(enabled){
+        embeddedPreviewEnabled=enabled;
+        embeddedPreviewGeneration++;
+        if(enabled)return;
+        if(pendingPadTap){
+          clearTimeout(pendingPadTap.timer);
+          pendingPadTap=null;
+        }
+        await stopLive();
+      },
       performanceSurface(open){
         const root=document.documentElement;
         if(root.classList.contains("native-performance")===open)return;

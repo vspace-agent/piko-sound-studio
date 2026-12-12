@@ -841,3 +841,26 @@ html.native-performance,html.native-performance body{
 .native-performance #touchSurface .piko-touch-pad.pressed{
   background:linear-gradient(transparent 46%,#fff5ce 47%,#fff5ce 53%,transparent 54%),#ffffff35;
 }
+
+/* Performance-only string guides: no opaque rack pigment. */
+html.native-performance,
+html.native-performance body,
+html.native-performance main,
+html.native-performance #touchPanel,
+html.native-performance #touchSurface {
+  background:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+}
+html.native-performance #touchSurface[data-kind="strings"] .piko-touch-pad {
+  background:linear-gradient(to bottom,transparent calc(50% - .5px),rgba(230,213,181,.55) calc(50% - .5px),rgba(230,213,181,.55) calc(50% + .5px),transparent calc(50% + .5px))!important;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  color:rgba(255,255,255,.72);
+  font-size:12px;
+}
+html.native-performance #touchSurface[data-kind="strings"] .piko-touch-pad.pressed {
+  background:linear-gradient(to bottom,transparent calc(50% - 1px),rgba(255,244,208,.95) calc(50% - 1px),rgba(255,244,208,.95) calc(50% + 1px),transparent calc(50% + 1px))!important;
+  color:white;
+}

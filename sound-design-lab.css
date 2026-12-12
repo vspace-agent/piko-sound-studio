@@ -636,3 +636,18 @@ body.native-guitar #soundPicker:not([open]) .picker-heading{display:none;}
 body.native-guitar #soundPicker:not([open]) #electronicLabFrame{
   width:100%;height:100%;background:transparent;border:0;
 }
+
+/* Reserve the lower edge for the live envelope; keep the canvas primary. */
+body.native-guitar #soundPicker:not([open]){
+  inset:64px clamp(16px,5vw,72px) 140px;
+  background:transparent!important;
+}
+body.native-guitar #soundPicker:not([open]) #electronicLabFrame{
+  background:transparent!important;
+  color-scheme:light;
+}
+@media(max-height:500px){
+  body.native-guitar #soundPicker:not([open]){
+    inset:48px 16px 76px;
+  }
+}

@@ -352,7 +352,10 @@
     }
     embedded()?.performanceSurface(enabled);
   }
-  frame.addEventListener("load",nativeOverlay);
+  frame.addEventListener("load",()=>{
+    if(picker.open)embedded()?.previewEnabled(true);
+    else embedded()?.previewEnabled(false).then(nativeOverlay).catch(error=>status(error.message));
+  });
   window.PikoDesignHost={
     nativeNote(type,mode,contact,point,session){
       if(mode!==instrument||mode!=="guitar"||!document.body.classList.contains("native-guitar"))return;
@@ -408,13 +411,17 @@
     if(!frame.getAttribute("src"))frame.src="electronic-sound-lab.html?design=1";
     if(!picker.open)picker.show();
     nativeOverlay();
+    embedded()?.previewEnabled(true);
     pickerButton.setAttribute("aria-expanded","true");
   });
   $("closeSoundPicker").addEventListener("click",()=>picker.close());
-  picker.addEventListener("close",()=>{
+  picker.addEventListener("close",async()=>{
     pickerButton.setAttribute("aria-expanded","false");
     pickerButton.focus();
-    nativeOverlay();
+    try{
+      await embedded()?.previewEnabled(false);
+      if(!picker.open)nativeOverlay();
+    }catch(error){status(error.message);}
   });
 
   window.addEventListener("pagehide",()=>{
