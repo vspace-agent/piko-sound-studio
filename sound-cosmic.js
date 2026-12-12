@@ -78,6 +78,32 @@ function create(canvas){
   }
   const models=specs.map((_,i)=>geometry(i));
   const sprites=new Map();
+  const prepared=new Map();
+  let paletteRevision=-1;
+  function luminousRGB(rgb){
+    const channels=rgb.split(",").map(Number);
+    const peak=Math.max(...channels);
+    if(!peak)return rgb;
+    const gain=Math.max(1,220/peak);
+    return channels.map(value=>Math.min(255,Math.round(value*gain))).join(",");
+  }
+  function prepare(count){
+    const composition=window.PikoColorComposition;
+    if(!composition?.revision)return null;
+    if(paletteRevision!==composition.revision){
+      sprites.clear();
+      prepared.clear();
+      paletteRevision=composition.revision;
+    }
+    if(!prepared.has(count)){
+      const assigned=composition.allocate(count);
+      prepared.set(count,{
+        particles:assigned.map(color=>particleSprite(luminousRGB(color.rgb))),
+        rgb:luminousRGB(assigned[0].rgb)
+      });
+    }
+    return prepared.get(count);
+  }
   function particleSprite(rgb){
     if(sprites.has(rgb))return sprites.get(rgb);
     const sprite=document.createElement("canvas");
@@ -102,7 +128,9 @@ function create(canvas){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   }
   function draw(voice,level){
-    const i=voice.index,rgb=specs[i][2],age=time-voice.born;
+    const i=voice.index,age=time-voice.born;
+    const palette=prepare(models[i].length);
+    const rgb=palette?.rgb||specs[i][2];
     const a=age*.095+i*.43,ca=Math.cos(a),sa=Math.sin(a);
     const tilt=(i===3||i===7||i===10)?.65:.18;
     const ct=Math.cos(tilt),st=Math.sin(tilt);
@@ -137,13 +165,13 @@ function create(canvas){
       const depth=Math.max(.2,Math.min(1,.6+zz*.25));
       const px=cx+xx*scale,py=cy+yy*scale;
       const bucket=Math.min(5,Math.floor(depth*6));
-      buckets[bucket].push(px,py);
+      buckets[bucket].push(px,py,palette?palette.particles[j]:sprite);
     }
     for(let b=0;b<buckets.length;b++){
       const positions=buckets[b];
       c.globalAlpha=luminosity*pulse*(.18+.045*b);
-      for(let j=0;j<positions.length;j+=2){
-        c.drawImage(sprite,
+      for(let j=0;j<positions.length;j+=3){
+        c.drawImage(positions[j+2],
           positions[j]-spriteSize*.5,
           positions[j+1]-spriteSize*.5,
           spriteSize,spriteSize);

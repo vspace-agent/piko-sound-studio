@@ -72,6 +72,21 @@
     const bursts=new Map();
     const sprites=new Map();
     let serial=0;
+    const prepared=new Map();
+    let paletteRevision=-1;
+    function prepare(count){
+      const composition=window.PikoColorComposition;
+      if(!composition?.revision)return null;
+      if(paletteRevision!==composition.revision){
+        sprites.clear();
+        prepared.clear();
+        paletteRevision=composition.revision;
+      }
+      if(!prepared.has(count)){
+        prepared.set(count,composition.allocate(count).map(color=>sprite(color.rgb)));
+      }
+      return prepared.get(count);
+    }
     function sprite(rgb){
       if(sprites.has(rgb))return sprites.get(rgb);
       const s=document.createElement("canvas");
@@ -141,17 +156,19 @@
           (cy-margin)/Math.max(.01,-top),
           (h-cy-margin)/Math.max(.01,bottom)
         ))*(1-.40*b.spread);
+        const stride=Math.max(1,Math.ceil(notes.length*1.5)-1);
+        const assigned=prepare(b.stars.length);
         const launch=.16;
         if(age<launch){
           const y=cy+(h*.83-cy)*(1-age/launch);
           c.globalAlpha=level*.8;
-          c.drawImage(sprite(spec[1][0]),cx-4*dpr,y-4*dpr,8*dpr,8*dpr);
+          c.drawImage((assigned?.[0]||sprite(spec[1][0])),cx-4*dpr,y-4*dpr,8*dpr,8*dpr);
           continue;
         }
         const t=age-launch;
-        const stride=Math.max(1,Math.ceil(notes.length*1.5)-1);
         for(let j=0;j<b.stars.length;j+=stride){
           const p=b.stars[j];
+          const particle=assigned?.[j]||sprite(p.color);
           if(t>p.life)continue;
           const fade=Math.pow(Math.max(0,1-t/p.life),.85);
           const twinkle=i===6?
@@ -171,13 +188,13 @@
               const [tx,ty]=position(p,previous,i);
               const size=([0,2.5,3.8,5.0][p.layer]-1.3*k/steps)*p.grain*dpr;
               c.globalAlpha=Math.min(1,alpha*.48*(1-k/(steps+1)));
-              c.drawImage(sprite(p.color),cx+tx*scale-size/2,
+              c.drawImage(particle,cx+tx*scale-size/2,
                 cy+ty*scale-size/2,size,size);
             }
           }
           const size=([3.2,5.2,8.5,12.0][p.layer])*p.grain*dpr;
           c.globalAlpha=Math.min(1,alpha);
-          c.drawImage(sprite(p.color),px-size/2,py-size/2,size,size);
+          c.drawImage(particle,px-size/2,py-size/2,size,size);
         }
       }
       c.globalAlpha=1;

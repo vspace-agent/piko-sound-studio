@@ -249,6 +249,26 @@ function make(index){
   break;
  }
  }
+ const composition=window.PikoColorComposition;
+ if(composition?.revision){
+  const assigned=composition.allocate(shapes.length);
+  const converted=new Map(pool.map(c=>[c.hex,c.lab]));
+  // Retain proportional bands in the two explicitly area-weighted styles.
+  if(index!==0&&index!==2&&shapes.length>=pool.length){
+   for(let i=0;i<shapes.length;i++){
+    const color=assigned[i];
+    shapes[i].hex=color.hex;
+    shapes[i].base=converted.get(color.hex);
+   }
+  }
+  // Ensure that every source color has a visible representative.
+  const present=new Set(shapes.map(s=>s.hex));
+  const missing=pool.filter(c=>!present.has(c.hex));
+  for(let i=0;i<missing.length;i++){
+   const color=missing[i],size=Math.max(.018,Math.min(.065,Math.sqrt(color.weight)*.25));
+   disc(.08+.84*((i*.61803398875+.5)%1),.08+.84*((i*.41421356237+.5)%1),size,size,color,0);
+  }
+ }
  return {rule,shapes,dark:dark.lab,light:light.lab};
 }
 function create(canvas){

@@ -115,7 +115,6 @@
       const selected_colors=[];
       for(const [id,c] of colors){
         const weight=weights.get(id);
-        if(weight===0)continue;
         const member=membership.get(id);
         selected_colors.push({
           ...c,
@@ -228,7 +227,8 @@
 
     function activatePalette(data,name){
       const normalized=normalizePalette(data);
-      window.PikoChromatic.configure(normalized,rules);
+      const composition=window.PikoColorComposition.configure(normalized);
+      window.PikoChromatic.configure(composition,rules);
       activePalette=data;
       activeName=name;
       status(name);
@@ -480,6 +480,7 @@
         notes.map(n=>names[n.index]+" · "+species[n.index]).join(" / "):
         "Ready · Play a note";
     }
+    activatePalette(original.palette,activeName);
     sync();
     return {start,release,stop,render,setInstrument,randomizePalette,layout:()=>layout.map(key=>({...key})),
       isDesignActive:()=>true,
