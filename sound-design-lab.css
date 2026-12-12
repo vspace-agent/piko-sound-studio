@@ -625,29 +625,29 @@ main.studio{
 }
 
 /* Keep the same iframe alive; do not clone or reload its native instrument. */
-body.native-guitar .stage-transport{display:none;}
-body.native-guitar #soundPicker:not([open]){
+body.native-instrument .stage-transport{display:none;}
+body.native-instrument #soundPicker:not([open]){
   display:block;position:fixed;inset:64px 12px 110px;
   width:auto;height:auto;max-width:none;max-height:none;
   margin:0;padding:0;border:0;background:transparent;
   box-shadow:none;overflow:visible;z-index:20;
 }
-body.native-guitar #soundPicker:not([open]) .picker-heading{display:none;}
-body.native-guitar #soundPicker:not([open]) #electronicLabFrame{
+body.native-instrument #soundPicker:not([open]) .picker-heading{display:none;}
+body.native-instrument #soundPicker:not([open]) #electronicLabFrame{
   width:100%;height:100%;background:transparent;border:0;
 }
 
 /* Reserve the lower edge for the live envelope; keep the canvas primary. */
-body.native-guitar #soundPicker:not([open]){
+body.native-instrument #soundPicker:not([open]){
   inset:64px clamp(16px,5vw,72px) 140px;
   background:transparent!important;
 }
-body.native-guitar #soundPicker:not([open]) #electronicLabFrame{
+body.native-instrument #soundPicker:not([open]) #electronicLabFrame{
   background:transparent!important;
   color-scheme:light;
 }
 @media(max-height:500px){
-  body.native-guitar #soundPicker:not([open]){
+  body.native-instrument #soundPicker:not([open]){
     inset:48px 16px 76px;
   }
 }

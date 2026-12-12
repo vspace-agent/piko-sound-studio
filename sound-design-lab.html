@@ -5,7 +5,7 @@
 <script src="guest-access.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=native-overlay-2">
+<link rel="stylesheet" href="sound-design-lab.css?v=native-instruments-2">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-acoustic-v33.js?v=4106870c7739" defer></script>
 <script src="electronic-repertoire-v33.js?v=7e62c51d3d57" defer></script>
@@ -18,8 +18,8 @@
 <script src="sound-chromatic-defaults.js?v=chromatic-3" defer></script>
 <script src="sound-chromatic.js?v=palette-repair-1" defer></script>
 <script src="sound-instrument-keys.js?v=adaptive-1" defer></script>
-<script src="sound-visual-series.js?v=native-overlay-2" defer></script>
-<script src="sound-design-lab.js?v=native-overlay-2" defer></script>
+<script src="sound-visual-series.js?v=native-instruments-2" defer></script>
+<script src="sound-design-lab.js?v=native-instruments-2" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
@@ -40,7 +40,7 @@
       <canvas id="fireworkCanvas" aria-label="Live musical visual compositions"></canvas>
       <aside class="performance-envelope" aria-label="Live ADSR measurement">
         <div class="visual-envelope">
-          <span class="instrument-label">ENVELOPE · GAIN / RMS</span>
+          <span class="instrument-label" id="nativeEnvelopeLabel">ORIGINAL SOUND · RMS</span>
           <canvas id="envelopeGraph" aria-label="ADSR gain and measured amplitude over time"></canvas>
         </div>
         <div class="visual-metrics">
@@ -81,7 +81,9 @@
     </section>
     <section class="settings-group">
       <h3>Sound Design</h3>
-      <div class="visual-design-row"><select id="chromaticKey" aria-label="Individual key design"></select></div>
+      <div hidden><select id="chromaticKey" aria-label="Individual key design"></select></div>
+      <label><input type="checkbox" id="enableNativeAdsr"> Enable instrument ADSR editing</label>
+      <p id="nativeSoundStatus" role="status">Original instrument sound · passive measurement</p>
       <div class="stage-adsr" role="group" aria-label="Amplitude envelope">
         <div id="envelopeControls" class="envelope-controls"></div>
       </div>

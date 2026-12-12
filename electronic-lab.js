@@ -7,7 +7,8 @@
     ?window.parent.PikoDesignHost:null;
   const releasing=new Set();
   function envelopeOptions(mode){
-    return host?{envelope:host.envelope(mode)}:{};
+    const envelope=host?.envelope(mode);
+    return envelope?{envelope}:{};
   }
   function releaseChannel(session){
     if(!host||!session.mix.envelope){synth.dispose(session);return;}
@@ -425,7 +426,11 @@
     });
     el("touchClose").addEventListener("click",()=>showTouchWindow(false));
     // Full-screen editing must preserve access to the existing Stop All transport.
-    el("touchStopAll").addEventListener("click",()=>el("liveStart").click());
+    el("touchStopAll").addEventListener("click",()=>{
+      if(host&&document.documentElement.classList.contains("native-performance")){
+        stopLive().catch(showLiveError);
+      }else el("liveStart").click();
+    });
     el("touchPanic").addEventListener("click",()=>{
       releaseTouchFingers();
       touchMelodies.delete(selected);
@@ -993,6 +998,7 @@
     const ctx=host?host.audio():new Context();
     const bus=ctx.createGain();
     bus.gain.value=0.7;
+    if(host)bus.gain.value=0.7/host.bus().gain.value;
     bus.connect(host?host.bus():ctx.destination);
     live={ctx,bus,channels:new Map()};
     ctx.addEventListener("statechange",()=>{
@@ -1062,14 +1068,18 @@
     syncTransport();
   }
   function queueChannelToggle(mode) {
+    const generation=embeddedPreviewGeneration;
     channelOperation=channelOperation.catch(()=>{}).then(async()=>{
+      if(host&&(!embeddedPreviewEnabled||generation!==embeddedPreviewGeneration))return;
       if(transportBusy||preparingRecording||replay) return;
       if(live?.channels.has(mode)) stopChannel(mode);
       else await startChannel(mode);
     }).catch(showLiveError);
   }
   function queueChannelStart(mode){
+    const generation=embeddedPreviewGeneration;
     channelOperation=channelOperation.catch(()=>{}).then(async()=>{
+      if(host&&(!embeddedPreviewEnabled||generation!==embeddedPreviewGeneration))return;
       if(!transportBusy&&!preparingRecording&&!replay)await startChannel(mode);
     }).catch(showLiveError);
   }
@@ -1508,6 +1518,7 @@
       select(mode){selectPad(synth.modes.find(item=>item.id===mode));},
       stop:stopLive,
       async previewEnabled(enabled){
+        if(!enabled&&!embeddedPreviewEnabled)return;
         embeddedPreviewEnabled=enabled;
         embeddedPreviewGeneration++;
         if(enabled)return;
@@ -1515,6 +1526,7 @@
           clearTimeout(pendingPadTap.timer);
           pendingPadTap=null;
         }
+        if(live)live.bus.gain.setValueAtTime(0,live.ctx.currentTime);
         await stopLive();
       },
       performanceSurface(open){
@@ -1530,7 +1542,7 @@
       },
       snapshot(){
         const audibleTouch=session=>session&&(session.touch.voices.size||
-          session.ctx.currentTime<(session.touch.releaseEnd||0)+Math.max(.08,synth.spaceTail(session.params.space)));
+          session.touch.sounding.size||session.touch.retiring.size);
         const session=(audibleTouch(touchSession)?touchSession:null)
           ||[...(replay?.touchSessions?.values()||[])].find(audibleTouch)
           ||live?.channels.get(selected)||[...(live?.channels.values()||[])].at(-1)

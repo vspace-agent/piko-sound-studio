@@ -77,7 +77,7 @@
     }
     m.history.push({
       time:time-m.origin,rms,
-      gain:m.voice.session.mix.envelope.valueAt(time)
+      gain:m.voice.session.mix.envelope?.valueAt(time)??null
     });
     if(m.history.length>historyLimit){
       m.history=m.history.filter((_,i)=>i%2===0);
@@ -126,16 +126,9 @@
         }
         if(isEnvelope){
           shape[key]=value;
-          if(visualSeries?.isDesignActive()){
-            visualSeries.saveDesign(shape);
-          }else{
-            instrumentEnvelopes.set(instrument,{...shape});
-            embedded()?.changeEnvelope(instrument,shape);
-          }
-          if(document.body.classList.contains("native-guitar")){
-            instrumentEnvelopes.set(instrument,{...shape});
-            embedded()?.changeEnvelope(instrument,shape);
-          }
+          if(!editedInstruments.has(instrument))return;
+          instrumentEnvelopes.set(instrument,{...shape});
+          embedded()?.changeEnvelope(instrument,shape);
           if(active&&active.session.mode===instrument)active.session.mix.envelope.change(shape);
         }else{
           source[key]=value;
@@ -155,6 +148,7 @@
       entry.input.value=value;
       entry.output.textContent=format(key,value,entry.unit);
     }
+    syncNativeSound();
     drawEnvelope();
   }
 
@@ -310,6 +304,46 @@
   const pickerButton=$("selectSound");
   const frame=$("electronicLabFrame");
   const instrumentEnvelopes=new Map(engine.modes.map(mode=>[mode.id,{...envelopes.defaults,resonance:0}]));
+  const editedInstruments=new Set();
+  let changingNativeAdsr=false;
+  function syncNativeSound(){
+    const enabled=editedInstruments.has(instrument);
+    $("enableNativeAdsr").checked=enabled;
+    $("enableNativeAdsr").disabled=changingNativeAdsr;
+    $("nativeSoundStatus").textContent=enabled
+      ?"Custom instrument ADSR · sound editing enabled"
+      :"Original instrument sound · passive measurement";
+    $("nativeEnvelopeLabel").textContent=enabled?"ENVELOPE · GAIN / RMS":"ORIGINAL SOUND · RMS";
+    for(const [key,entry] of inputs){
+      if(entry.isEnvelope){
+        entry.input.disabled=!enabled||changingNativeAdsr;
+        if(key==="resonance")entry.input.parentElement.hidden=true;
+      }
+    }
+  }
+  $("enableNativeAdsr").addEventListener("change",async()=>{
+    if(changingNativeAdsr)return;
+    const mode=instrument,enabled=$("enableNativeAdsr").checked;
+    changingNativeAdsr=true;
+    syncNativeSound();
+    try{
+      const lab=embedded();
+      lab?.performanceSurface(false);
+      await lab?.stop();
+      nativeNotes.clear();
+      endNativeMeasurement(true);
+      measurement=null;
+      $("measuredDuration").textContent="Not measured";
+      if(enabled)editedInstruments.add(mode);
+      else editedInstruments.delete(mode);
+    }catch(error){status(error.message);}
+    finally{
+      changingNativeAdsr=false;
+      shape={...instrumentEnvelopes.get(instrument)};
+      syncControls();
+      nativeOverlay();
+    }
+  });
   const embedded=()=>{try{return frame.contentWindow?.PikoEmbeddedLab;}catch{return null;}};
   const nativeNotes=new Map();
   let nativeSerial=0,nativeMeasurement=null;
@@ -338,42 +372,76 @@
     });
     nativeMeasurement={session,splitter,stereoMeter,
       started:session.ctx.currentTime,
-      design:{...instrumentEnvelopes.get(instrument)},tailEnd:null};
+      design:session.mix.envelope?{...instrumentEnvelopes.get(instrument)}:null,
+      originalSound:!session.mix.envelope,tailEnd:null};
     beginMeasurement(nativeMeasurement);
   }
+  let previewHandoff=null;
   function nativeOverlay(){
-    const enabled=instrument==="guitar"&&!picker.open;
-    document.body.classList.toggle("native-guitar",enabled);
+    const enabled=engine.modes.some(mode=>mode.id===instrument)&&!picker.open;
+    document.body.classList.toggle("native-instrument",enabled);
     if(enabled&&!frame.getAttribute("src"))
       frame.src="electronic-sound-lab.html?design=1";
     if(!enabled){
       nativeNotes.clear();
       endNativeMeasurement(true);
     }
-    embedded()?.performanceSurface(enabled);
+    const lab=embedded();
+    if(!enabled)lab?.performanceSurface(false);
+    else if(lab&&!previewHandoff)lab.performanceSurface(true);
+  }
+  async function enterPerformance(){
+    const lab=embedded();
+    if(!lab||picker.open)return;
+    const handoff=lab.previewEnabled(false);
+    previewHandoff=handoff;
+    try{
+      await handoff;
+      if(previewHandoff===handoff){
+        previewHandoff=null;
+        if(!picker.open)nativeOverlay();
+      }
+    }catch(error){
+      if(previewHandoff===handoff)previewHandoff=null;
+      status(error.message);
+    }
   }
   frame.addEventListener("load",()=>{
     if(picker.open)embedded()?.previewEnabled(true);
-    else embedded()?.previewEnabled(false).then(nativeOverlay).catch(error=>status(error.message));
+    else enterPerformance();
   });
   window.PikoDesignHost={
     nativeNote(type,mode,contact,point,session){
-      if(mode!==instrument||mode!=="guitar"||!document.body.classList.contains("native-guitar"))return;
+      if(mode!==instrument||!document.body.classList.contains("native-instrument"))return;
       const now=session?.ctx.currentTime||0;
       if(type==="note-on"&&point&&session){
         for(const note of nativeNotes.values()){
           if(note.contact===contact&&note.released===null)note.released=now;
         }
-        const index=Math.max(0,[...frame.contentDocument.querySelectorAll("#touchSurface [data-note]")].indexOf(point.pad));
+        const pads=[...frame.contentDocument.querySelectorAll("#touchSurface [data-note]")];
+        const padIndex=pads.indexOf(point.pad);
+        // Renderer palette slots never determine native pitch or sound.
+        const index=padIndex>=0
+          ?Math.min(11,Math.floor(padIndex*12/Math.max(1,pads.length)))
+          :Math.min(11,Math.max(0,Math.floor(point.x*12)));
         measureNative(session);
         const voice=session.touch.voices.get(contact);
         const token="native-"+(++nativeSerial);
-        nativeNotes.set(token,{contact,index,token,born:now,session,voice,released:null});
-      }else if(type==="note-off"){
+        nativeNotes.set(token,{contact,index,token,born:now,session,voice,released:null,
+          pitch:point.pitch,x:point.x,y:point.y});
+      }else if(type==="note-move"&&point&&session){
+        for(const note of nativeNotes.values()){
+          if(note.contact===contact&&note.session===session&&note.released===null){
+            note.pitch=point.pitch;
+            note.x=point.x;
+            note.y=point.y;
+          }
+        }
+      }else if(type==="note-off"&&session){
         if(nativeMeasurement&&session===nativeMeasurement.session&&!session.touch.voices.size){
           measurement.releaseAt=now;
           nativeMeasurement.tailEnd=now+
-            instrumentEnvelopes.get(mode).release+
+            (session.mix.envelope?instrumentEnvelopes.get(mode).release:1.5)+
             Math.max(.08,engine.spaceTail(session.params.space))+.15;
         }
         for(const note of nativeNotes.values()){
@@ -382,7 +450,7 @@
       }
     },
     selected:()=>instrument,
-    envelope:mode=>({...instrumentEnvelopes.get(mode)}),
+    envelope:mode=>editedInstruments.has(mode)?{...instrumentEnvelopes.get(mode)}:null,
     audio(){
       visualSeries?.stop();
       if(active||pending||voices.size)stopAudition();
@@ -400,7 +468,7 @@
       }
       instrument=mode;
       visualSeries?.setInstrument(mode);
-      shape=visualSeries?.isDesignActive()?visualSeries.design():{...instrumentEnvelopes.get(mode)};
+      shape={...instrumentEnvelopes.get(mode)};
       source={...params};
       pickerButton.textContent="Electronic Sound Lab · "+engine.modes.find(item=>item.id===mode).title;
       syncControls();
@@ -418,10 +486,7 @@
   picker.addEventListener("close",async()=>{
     pickerButton.setAttribute("aria-expanded","false");
     pickerButton.focus();
-    try{
-      await embedded()?.previewEnabled(false);
-      if(!picker.open)nativeOverlay();
-    }catch(error){status(error.message);}
+    await enterPerformance();
   });
 
   window.addEventListener("pagehide",()=>{
@@ -477,7 +542,8 @@
     const chartShape=measurement?.design||shape;
     const left=27,right=w-12,top=10,bottom=h-19;
     const transition=chartShape.attack+chartShape.decay+chartShape.release;
-    $("transitionDuration").textContent=transition.toFixed(3)+" s";
+    const originalSound=measurement?Boolean(measurement.voice.originalSound):!editedInstruments.has(instrument);
+    $("transitionDuration").textContent=originalSound?"Native":transition.toFixed(3)+" s";
     const m=measurement;
     const elapsed=m&&ctx
       ? Math.max(0,(m.finished?(m.history.at(-1)?.time||0):ctx.currentTime-m.origin))
@@ -535,6 +601,7 @@
     // Before audition, show only known attack/decay timing.
     // Sustain has no invented duration; release awaits note-off.
     if(!m){
+      if(originalSound)return;
       line([[0,0],[attackEnd,1]],"#d7e8e8",3);
       line([[attackEnd,1],[decayEnd,chartShape.sustain]],"#d7e8e8",3);
       line([[decayEnd,chartShape.sustain],[domain,chartShape.sustain]],"#d7e8e8",2,true);
@@ -542,7 +609,7 @@
 
     }else{
       const history=m.history;
-      line(history.map(p=>[p.time,p.gain]),"#d7e8e8",2);
+      if(!originalSound)line(history.map(p=>[p.time,p.gain]),"#d7e8e8",2);
       line(history.map(p=>[p.time,p.rms]),"#85d5c6",2);
       if(releaseAt!==null){
         g.strokeStyle="#d2a8e8";
@@ -605,8 +672,8 @@
       $("phase").textContent=[...voices].some(v=>v.releaseEnd>ctx.currentTime)
         ?"Release":"Reverb tail";
     }else{
-      $("phase").textContent=measurement?.design&&!measurement.finished
-        ?measurement.voice.session.mix.envelope.phaseAt()
+      $("phase").textContent=measurement&&!measurement.finished
+        ?(measurement.voice.session.mix.envelope?.phaseAt()||(measurement.releaseAt===null?"Playing":"Release"))
         :"Ready";
     }
 
@@ -614,7 +681,7 @@
     const externalSession=external?.session;
     if(externalSession&&!active){
       $("phase").textContent=externalSession.mix.envelope?.phaseAt()||"Playing";
-      if(!nativeMeasurement&&!document.body.classList.contains("native-guitar"))
+      if(!nativeMeasurement&&!document.body.classList.contains("native-instrument"))
         $("measuredDuration").textContent="Live orchestra · mixed signal";
     }else if($("measuredDuration").textContent==="Live orchestra · mixed signal"){
       $("measuredDuration").textContent="Not measured";
@@ -634,17 +701,18 @@
       fallback={index,token:visualToken,born:visualBorn,
         level:session.mix.envelope?.valueAt(ctx.currentTime)??Math.min(1,visualRms*8)};
     }
-    const nativeMode=document.body.classList.contains("native-guitar");
+    const nativeMode=document.body.classList.contains("native-instrument");
     const now=ctx?.currentTime||0;
     if(nativeMeasurement&&measurement?.finished)endNativeMeasurement();
     const native=[];
     for(const [contact,note] of nativeNotes){
-      if(note.voice?.finished||note.session!==externalSession){
+      if(note.voice?.finished||(note.session!==externalSession&&
+         !(note.session===nativeMeasurement?.session&&note.released!==null))){
         nativeNotes.delete(contact);continue;
       }
       const level=note.session.mix.envelope?.valueAt(now)??Math.min(1,visualRms*8);
       native.push({index:note.index,token:note.token,born:note.born,level,
-        phase:note.released===null?"Playing":"Release"});
+        phase:note.released===null?"Playing":"Release",pitch:note.pitch,x:note.x,y:note.y});
     }
     visualSeries.render(now,nativeMode?null:fallback,nativeMode?native:null);
 
@@ -680,13 +748,14 @@
       if(measurement?.voice===voice)finishMeasurement(ctx.currentTime<voice.end);
     },
     designChanged(design){
-      shape=design?{...design}:{...instrumentEnvelopes.get(instrument)};
+      shape={...instrumentEnvelopes.get(instrument)};
       syncControls();
     },
     error:error=>status(error.message)
   });
   window.PikoVisualKeyboard=visualSeries;
-  shape=visualSeries.isDesignActive()?visualSeries.design():shape;
+  shape={...instrumentEnvelopes.get(instrument)};
   syncControls();
+  nativeOverlay();
   animate();
 })();
