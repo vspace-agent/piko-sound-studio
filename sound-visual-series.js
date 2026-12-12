@@ -447,7 +447,7 @@
     }
     window.addEventListener("keydown",e=>{
       if(e.key==="Escape"){stop();return;}
-      if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||
+      if(document.body.classList.contains("native-guitar")||e.ctrlKey||e.altKey||e.metaKey||e.repeat||
         e.target.closest("input,select,textarea,[contenteditable],dialog"))return;
       const i=keys.indexOf(e.key.toLowerCase());
       if(i>=0){e.preventDefault();start(i,"k"+i);}
@@ -461,9 +461,9 @@
     });
     document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
     select.addEventListener("change",()=>{stop();sync();notifyDesign();});
-    function render(now,fallback){
+    function render(now,fallback,native=null){
       for(const v of [...voices.values()])if(now>=v.end)dispose(v);
-      const notes=[...voices.values()].map(v=>({
+      const notes=native??[...voices.values()].map(v=>({
         index:v.index,token:v.token,born:v.born,
         level:Math.max(v.session.mix.envelope.valueAt(now),resonanceLevel(v,now)),
         phase:resonanceLevel(v,now)>v.session.mix.envelope.valueAt(now)?"Release":v.session.mix.envelope.phaseAt()

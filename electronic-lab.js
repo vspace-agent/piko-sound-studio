@@ -36,6 +36,7 @@
   }
   // Touch notes are additive performance events; existing V1 timelines remain valid.
   function captureTouchEvent(type,mode,voice,point) {
+    host?.nativeNote?.(type,mode,voice,point,touchSession);
     if(!capturingPerformance)return;
     const record=capturingPerformance;
     timeline.event(record.data,clockOffset(),type,mode,voice,point);
@@ -1500,6 +1501,12 @@
     window.PikoEmbeddedLab={
       select(mode){selectPad(synth.modes.find(item=>item.id===mode));},
       stop:stopLive,
+      performanceSurface(open){
+        const root=document.documentElement;
+        if(root.classList.contains("native-performance")===open)return;
+        root.classList.toggle("native-performance",open);
+        showTouchWindow(open);
+      },
       changeEnvelope(mode,shape){
         live?.channels.get(mode)?.mix.envelope?.change(shape);
         if(touchMode===mode)touchSession?.mix.envelope?.change(shape);

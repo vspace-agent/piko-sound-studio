@@ -132,6 +132,10 @@
             instrumentEnvelopes.set(instrument,{...shape});
             embedded()?.changeEnvelope(instrument,shape);
           }
+          if(document.body.classList.contains("native-guitar")){
+            instrumentEnvelopes.set(instrument,{...shape});
+            embedded()?.changeEnvelope(instrument,shape);
+          }
           if(active&&active.session.mode===instrument)active.session.mix.envelope.change(shape);
         }else{
           source[key]=value;
@@ -307,7 +311,73 @@
   const frame=$("electronicLabFrame");
   const instrumentEnvelopes=new Map(engine.modes.map(mode=>[mode.id,{...envelopes.defaults,resonance:0}]));
   const embedded=()=>{try{return frame.contentWindow?.PikoEmbeddedLab;}catch{return null;}};
+  const nativeNotes=new Map();
+  let nativeSerial=0,nativeMeasurement=null;
+  function endNativeMeasurement(interrupted=false){
+    if(!nativeMeasurement)return;
+    if(measurement?.voice===nativeMeasurement)finishMeasurement(interrupted);
+    try{nativeMeasurement.session.mix.master.disconnect(nativeMeasurement.splitter);}catch(_){}
+    nativeMeasurement.splitter.disconnect();
+    nativeMeasurement.stereoMeter.forEach(m=>m.analyser.disconnect());
+    nativeMeasurement=null;
+  }
+  function measureNative(session){
+    if(nativeMeasurement?.session===session&&!measurement?.finished){
+      nativeMeasurement.tailEnd=null;
+      measurement.releaseAt=null;
+      return;
+    }
+    endNativeMeasurement(true);
+    const splitter=session.ctx.createChannelSplitter(2);
+    session.mix.master.connect(splitter);
+    const stereoMeter=[0,1].map(index=>{
+      const analyser=session.ctx.createAnalyser();
+      analyser.fftSize=2048;
+      splitter.connect(analyser,index);
+      return {analyser,data:new Float32Array(analyser.fftSize)};
+    });
+    nativeMeasurement={session,splitter,stereoMeter,
+      started:session.ctx.currentTime,
+      design:{...instrumentEnvelopes.get(instrument)},tailEnd:null};
+    beginMeasurement(nativeMeasurement);
+  }
+  function nativeOverlay(){
+    const enabled=instrument==="guitar"&&!picker.open;
+    document.body.classList.toggle("native-guitar",enabled);
+    if(enabled&&!frame.getAttribute("src"))
+      frame.src="electronic-sound-lab.html?design=1";
+    if(!enabled){
+      nativeNotes.clear();
+      endNativeMeasurement(true);
+    }
+    embedded()?.performanceSurface(enabled);
+  }
+  frame.addEventListener("load",nativeOverlay);
   window.PikoDesignHost={
+    nativeNote(type,mode,contact,point,session){
+      if(mode!==instrument||mode!=="guitar"||!document.body.classList.contains("native-guitar"))return;
+      const now=session?.ctx.currentTime||0;
+      if(type==="note-on"&&point&&session){
+        for(const note of nativeNotes.values()){
+          if(note.contact===contact&&note.released===null)note.released=now;
+        }
+        const index=Math.max(0,[...frame.contentDocument.querySelectorAll("#touchSurface [data-note]")].indexOf(point.pad));
+        measureNative(session);
+        const voice=session.touch.voices.get(contact);
+        const token="native-"+(++nativeSerial);
+        nativeNotes.set(token,{contact,index,token,born:now,session,voice,released:null});
+      }else if(type==="note-off"){
+        if(nativeMeasurement&&session===nativeMeasurement.session&&!session.touch.voices.size){
+          measurement.releaseAt=now;
+          nativeMeasurement.tailEnd=now+
+            instrumentEnvelopes.get(mode).release+
+            Math.max(.08,engine.spaceTail(session.params.space))+.15;
+        }
+        for(const note of nativeNotes.values()){
+          if(note.contact===contact&&note.released===null)note.released=now;
+        }
+      }
+    },
     selected:()=>instrument,
     envelope:mode=>({...instrumentEnvelopes.get(mode)}),
     audio(){
@@ -319,6 +389,8 @@
     bus:()=>bus,
     selection(mode,params){
       if(instrument!==mode){
+        nativeNotes.clear();
+        endNativeMeasurement(true);
         finishMeasurement(true);
         measurement=null;
         $("measuredDuration").textContent="Not measured";
@@ -329,17 +401,20 @@
       source={...params};
       pickerButton.textContent="Electronic Sound Lab · "+engine.modes.find(item=>item.id===mode).title;
       syncControls();
+      nativeOverlay();
     }
   };
   pickerButton.addEventListener("click",()=>{
     if(!frame.getAttribute("src"))frame.src="electronic-sound-lab.html?design=1";
     if(!picker.open)picker.show();
+    nativeOverlay();
     pickerButton.setAttribute("aria-expanded","true");
   });
   $("closeSoundPicker").addEventListener("click",()=>picker.close());
   picker.addEventListener("close",()=>{
     pickerButton.setAttribute("aria-expanded","false");
     pickerButton.focus();
+    nativeOverlay();
   });
 
   window.addEventListener("pagehide",()=>{
@@ -532,7 +607,8 @@
     const externalSession=external?.session;
     if(externalSession&&!active){
       $("phase").textContent=externalSession.mix.envelope?.phaseAt()||"Playing";
-      $("measuredDuration").textContent="Live orchestra · mixed signal";
+      if(!nativeMeasurement&&!document.body.classList.contains("native-guitar"))
+        $("measuredDuration").textContent="Live orchestra · mixed signal";
     }else if($("measuredDuration").textContent==="Live orchestra · mixed signal"){
       $("measuredDuration").textContent="Not measured";
     }
@@ -551,7 +627,19 @@
       fallback={index,token:visualToken,born:visualBorn,
         level:session.mix.envelope?.valueAt(ctx.currentTime)??Math.min(1,visualRms*8)};
     }
-    visualSeries.render(ctx?.currentTime||0,fallback);
+    const nativeMode=document.body.classList.contains("native-guitar");
+    const now=ctx?.currentTime||0;
+    if(nativeMeasurement&&measurement?.finished)endNativeMeasurement();
+    const native=[];
+    for(const [contact,note] of nativeNotes){
+      if(note.voice?.finished||note.session!==externalSession){
+        nativeNotes.delete(contact);continue;
+      }
+      const level=note.session.mix.envelope?.valueAt(now)??Math.min(1,visualRms*8);
+      native.push({index:note.index,token:note.token,born:note.born,level,
+        phase:note.released===null?"Playing":"Release"});
+    }
+    visualSeries.render(now,nativeMode?null:fallback,nativeMode?native:null);
 
     requestAnimationFrame(animate);
   }
