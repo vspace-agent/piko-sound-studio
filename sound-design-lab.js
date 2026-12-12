@@ -280,6 +280,25 @@
     if(event.key==="Escape")stopAll();
   });
 
+  const settings=$("performanceSettings");
+  const settingsButton=$("openPerformanceSettings");
+  settingsButton.addEventListener("click",()=>{
+    if(!settings.open)settings.show();
+    settingsButton.setAttribute("aria-expanded","true");
+    drawEnvelope();
+  });
+  $("closePerformanceSettings").addEventListener("click",()=>settings.close());
+  settings.addEventListener("close",()=>{
+    settingsButton.setAttribute("aria-expanded","false");
+    settingsButton.focus();
+  });
+  settings.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&!$("soundPicker").open){
+      event.preventDefault();
+      settings.close();
+    }
+  });
+
   const picker=$("soundPicker");
   const pickerButton=$("selectSound");
   const frame=$("electronicLabFrame");
@@ -369,6 +388,7 @@
   }
 
   function drawEnvelope(){
+    if(!settings.open)return;
     const {g,w,h}=canvasContext($("envelopeGraph"));
     const chartShape=measurement?.design||shape;
     const left=27,right=w-12,top=10,bottom=h-19;

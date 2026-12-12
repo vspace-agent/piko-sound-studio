@@ -5,7 +5,7 @@
 <script src="guest-access.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Design Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="sound-design-lab.css?v=keyboard-only-ui-1">
+<link rel="stylesheet" href="sound-design-lab.css?v=touch-performance-1">
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
 <script src="electronic-acoustic-v33.js?v=4106870c7739" defer></script>
 <script src="electronic-repertoire-v33.js?v=7e62c51d3d57" defer></script>
@@ -19,7 +19,7 @@
 <script src="sound-chromatic.js?v=palette-repair-1" defer></script>
 <script src="sound-instrument-keys.js?v=adaptive-1" defer></script>
 <script src="sound-visual-series.js?v=adaptive-1" defer></script>
-<script src="sound-design-lab.js?v=adaptive-1" defer></script>
+<script src="sound-design-lab.js?v=touch-performance-1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
@@ -35,10 +35,48 @@
   </nav>
 </details>
 <main class="studio">
-  <section class="visual-stage" aria-labelledby="fireworkHeading">
+  <section class="visual-stage" aria-label="Sound performance">
     <div class="visual-surface">
       <canvas id="fireworkCanvas" aria-label="Live musical visual compositions"></canvas>
-      <div class="visual-heading">
+    </div>
+    <div class="stage-transport">
+      <div id="visualKeyboard" role="group" aria-label="Twelve instrument-specific playable keys"></div>
+    </div>
+  </section>
+</main>
+<button id="openPerformanceSettings" type="button" aria-haspopup="dialog"
+        aria-expanded="false" aria-controls="performanceSettings">⚙ Settings</button>
+<dialog id="performanceSettings" aria-labelledby="performanceSettingsTitle">
+  <div class="settings-heading">
+    <h2 id="performanceSettingsTitle">Performance settings</h2>
+    <button id="closePerformanceSettings" type="button">Close</button>
+  </div>
+  <div class="settings-content">
+    <section class="settings-group">
+      <h3>Instrument</h3>
+      <div class="visual-design-row"><button id="selectSound" type="button" aria-haspopup="dialog" aria-expanded="false">Electronic Sound Lab · Organ</button></div>
+    </section>
+    <section class="settings-group">
+      <h3>Visualization</h3>
+      <div class="visual-design-row"><select id="visualSeries" aria-label="Visual series">
+          <option value="fireworks">Fireworks</option>
+          <option value="cosmic">Cosmic Space</option>
+          <option value="chromatic">Chromatic Composition</option>
+          <option value="off">Visuals off</option>
+        </select><div id="chromaticConfig" hidden>
+          <button id="chromaticPaste" type="button">Paste JSON</button>
+          <select id="chromaticSaved" aria-label="Saved JSON palettes"></select>
+        </div></div>
+      <span id="chromaticConfigStatus" role="status" class="chromatic-status"></span>
+    </section>
+    <section class="settings-group">
+      <h3>Sound Design</h3>
+      <div class="visual-design-row"><select id="chromaticKey" aria-label="Individual key design"></select></div>
+      <div class="stage-adsr" role="group" aria-label="Amplitude envelope">
+        <div id="envelopeControls" class="envelope-controls"></div>
+      </div>
+      <div class="settings-diagnostics">
+        <div class="visual-heading">
         <div>
           <p class="eyebrow">PIKO · SOUND DESIGN LAB</p>
           <h1 id="fireworkHeading">Sound Firework</h1>
@@ -49,7 +87,7 @@
           <output id="meter">−∞ dBFS</output>
         </div>
       </div>
-      <div class="visual-instruments">
+        <div class="visual-instruments">
         <div class="visual-wave">
           <span class="instrument-label">LIVE SIGNAL · PCM</span>
           <canvas id="waveform" aria-label="Live output waveform"></canvas>
@@ -59,36 +97,15 @@
           <canvas id="envelopeGraph" aria-label="ADSR gain and measured amplitude over time"></canvas>
         </div>
       </div>
-      <div class="visual-metrics">
+        <div class="visual-metrics">
         <div><span>ADSR · A+D+R</span><output id="transitionDuration">—</output></div>
         <div><span>AUDIBLE · −60 dBFS</span><output id="measuredDuration">Not measured</output></div>
       </div>
-    </div>
-    <div class="stage-transport">
-      <div class="visual-design-row">
-        <button id="selectSound" type="button" aria-haspopup="dialog" aria-expanded="false">Electronic Sound Lab · Organ</button>
-        <select id="visualSeries" aria-label="Visual series">
-          <option value="fireworks">Fireworks</option>
-          <option value="cosmic">Cosmic Space</option>
-          <option value="chromatic">Chromatic Composition</option>
-          <option value="off">Visuals off</option>
-        </select>
-        <select id="chromaticKey" aria-label="Individual key design"></select>
-        <div id="chromaticConfig" hidden>
-          <button id="chromaticPaste" type="button">Paste JSON</button>
-          <select id="chromaticSaved" aria-label="Saved JSON palettes"></select>
-        </div>
+        <p id="status" role="status">Ready to play.</p>
       </div>
-      <span id="chromaticConfigStatus" role="status" class="chromatic-status"></span>
-      <div id="visualKeyboard" role="group" aria-label="Twelve instrument-specific playable keys"></div>
-      <div class="stage-adsr" role="group" aria-label="Amplitude envelope">
-        <div id="envelopeControls" class="envelope-controls"></div>
-      </div>
-      
-      <p id="status" role="status">Ready to play.</p>
-    </div>
-  </section>
-</main>
+    </section>
+  </div>
+</dialog>
 <dialog id="soundPicker" aria-labelledby="soundPickerTitle">
   <div class="picker-heading">
     <h2 id="soundPickerTitle">Electronic Sound Lab</h2>

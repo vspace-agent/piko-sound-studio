@@ -496,3 +496,99 @@ select,input:not([type=range]):not([type=file]) {
 @media(max-width:650px){
   .visual-design-row #selectSound{flex:1 1 100%}
 }
+
+/* Touch-first performance workspace. */
+html,body{margin:0;width:100%;height:100%;overflow:hidden;}
+main.studio{
+  box-sizing:border-box;height:100dvh;width:100%;
+  padding:0;max-width:none;display:block;
+}
+.visual-stage{
+  display:grid;grid-template-rows:minmax(0,1fr) auto;
+  height:100%;min-height:0;padding:0;position:relative;
+}
+.visual-surface{min-height:0;border:0;border-radius:0;}
+#fireworkCanvas{width:100%;height:100%;min-height:0;max-height:none;}
+.stage-transport{
+  padding:6px max(6px,env(safe-area-inset-right))
+    max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+  border:0;border-radius:0;background:#111b24;
+}
+#visualKeyboard{
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  gap:4px;margin:0;
+}
+#visualKeyboard .visual-note{
+  min-height:48px;height:48px;padding:2px;
+  border-radius:7px;gap:0;touch-action:none;
+}
+#visualKeyboard .visual-note strong{
+  font-size:clamp(10px,1.8vw,15px);
+  line-height:1.15;overflow-wrap:normal;
+}
+#visualKeyboard .visual-note small,
+#visualKeyboard .visual-note kbd{display:none;}
+#openPerformanceSettings{
+  position:fixed;z-index:200;
+  top:max(12px,env(safe-area-inset-top));
+  left:max(12px,env(safe-area-inset-left));
+  min-height:44px;padding:8px 12px;
+  font-size:13px;border-radius:10px;
+  background:#17232de8;color:#dce5e8;
+}
+#performanceSettings{
+  box-sizing:border-box;position:fixed;
+  inset:max(8px,env(safe-area-inset-top)) auto auto 8px;
+  margin:0;width:min(620px,calc(100vw - 16px));
+  max-width:calc(100vw - 16px);
+  max-height:calc(100dvh - 16px);
+  padding:12px;border:1px solid #536571;
+  border-radius:12px;background:#111b24;color:#dce5e8;
+  box-shadow:0 12px 45px #0009;z-index:205;
+  overflow:auto;overscroll-behavior:contain;
+}
+#performanceSettings:not([open]){display:none;}
+#performanceSettings[open]{display:block;}
+.settings-heading{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-bottom:12px;
+}
+.settings-heading h2{font-size:16px;margin:0;}
+.settings-heading button{min-height:44px;}
+.settings-group{
+  min-width:0;padding:12px 0;border-top:1px solid #34434c;
+}
+.settings-group h3{font-size:13px;margin:0 0 10px;color:#9cd8c8;}
+.settings-group .visual-design-row{flex-wrap:wrap;}
+.settings-group .visual-design-row select,
+.settings-group .visual-design-row button{min-height:44px;height:44px;}
+.settings-group #selectSound,
+.settings-group #visualSeries,
+.settings-group #chromaticKey{flex:1 1 100%;width:100%;}
+.settings-group #chromaticConfig{flex:1 1 100%;}
+.settings-group #chromaticSaved{min-width:0;}
+.settings-group .stage-adsr{margin-top:12px;}
+.settings-group #envelopeControls{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+}
+.settings-diagnostics{margin-top:12px;min-width:0;}
+.settings-diagnostics .visual-heading,
+.settings-diagnostics .visual-instruments,
+.settings-diagnostics .visual-metrics{
+  position:static;inset:auto;margin:8px 0;
+  pointer-events:auto;text-shadow:none;
+}
+.settings-diagnostics .visual-heading h1{font-size:14px;}
+.settings-diagnostics #waveform,
+.settings-diagnostics #envelopeGraph{height:64px;}
+.settings-diagnostics #status{font-size:12px;color:#a5b7c1;}
+@media(max-width:600px){
+  #visualKeyboard{grid-template-columns:repeat(6,minmax(0,1fr));}
+  #visualKeyboard .visual-note{height:46px;min-height:46px;}
+  #visualKeyboard .visual-note strong{font-size:13px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #visualKeyboard{grid-template-columns:repeat(12,minmax(0,1fr));}
+  #visualKeyboard .visual-note{height:44px;min-height:44px;}
+  #visualKeyboard .visual-note strong{font-size:11px;}
+}
