@@ -20,7 +20,10 @@
 <script src="sound-chromatic.js?v=weighted-color-1" defer></script>
 <script src="sound-instrument-keys.js?v=adaptive-1" defer></script>
 <script src="sound-visual-series.js?v=weighted-color-1" defer></script>
-<script src="sound-design-lab.js?v=iphone-performance-2" defer></script>
+<script src="sound-performance-recorder.js?v=1" defer></script>
+  <script src="sound-design-lab.js?v=performance-recording-1" defer></script>
+<script src="sound-performance-publisher.js?v=performance-publish-2" defer></script>
+<link rel="stylesheet" href="sound-performance-publisher.css?v=performance-publish-2">
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 </head>
 <body>
@@ -57,6 +60,30 @@
 </main>
 <button id="openPerformanceSettings" type="button" aria-haspopup="dialog"
         aria-expanded="false" aria-controls="performanceSettings">⚙ Settings</button>
+<div id="performanceRecordingControls">
+  <button id="performanceRecord" type="button">● Record</button>
+  <button id="performanceStop" type="button" hidden>■ Stop</button>
+  <button id="performanceReview" type="button" hidden>Review</button>
+  <span id="performanceRecordingStatus" role="status"></span>
+</div>
+<dialog id="performancePublication" aria-labelledby="performancePublicationTitle">
+  <h2 id="performancePublicationTitle">Performance · YouTube</h2>
+  <video id="performancePreview" controls playsinline></video>
+  <p id="performanceMediaInfo"></p>
+  <label>Title<input id="performanceTitle" maxlength="100"></label>
+  <label>Description<textarea id="performanceDescription" maxlength="5000"></textarea></label>
+  <button id="performanceDestinations" type="button">Load YouTube destinations</button>
+  <label>Playlist<select id="performancePlaylist" disabled></select></label>
+  <label><input id="performanceApproval" type="checkbox"> I approve public publication on YouTube.</label>
+  <p id="performancePublicationStatus" role="status"></p>
+  <div class="performance-publication-actions">
+    <button id="performancePublish" type="button" disabled>Publish publicly</button>
+    <button id="performanceCheck" type="button" hidden>Check status</button>
+      <button id="performanceReconcile" type="button" hidden>Complete publication verification</button>
+    <button id="performanceDiscard" type="button">Discard recording</button>
+    <button id="performanceClose" type="button">Close</button>
+  </div>
+</dialog>
 <dialog id="performanceSettings" aria-labelledby="performanceSettingsTitle">
   <div class="settings-heading">
     <h2 id="performanceSettingsTitle">Performance settings</h2>

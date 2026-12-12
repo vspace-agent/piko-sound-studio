@@ -790,6 +790,13 @@
     error:error=>status(error.message)
   });
   window.PikoVisualKeyboard=visualSeries;
+  window.PikoPerformanceRecording=window.PikoPerformanceRecorder.create(
+    $("fireworkCanvas"),async()=>{
+      await ensureAudio();
+      return {ctx,bus};
+    }
+  );
+
   shape={...instrumentEnvelopes.get(instrument)};
   syncControls();
   nativeOverlay();
