@@ -1172,7 +1172,8 @@
     <div id="mainControlSlider" class="piko-main-control-slider"></div>`;
   // The seven buttons are always visible in the existing Orchestra toolbar.
   // The painted sound tile itself is the controller's vertical value track.
-  el("instrumentGrid").before(mainSoundControls);
+  const stickyControls=document.querySelector(".performance-console > .unified-input-toolbar");
+  stickyControls.appendChild(mainSoundControls);
   function placeControlsInColorPanel(){}
   function hideTileEditor(){}
   function showTileEditor(){

@@ -1039,3 +1039,24 @@ html.native-performance #touchPanel #touchSurface[data-kind="keys"] .piko-touch-
 #cameraInputToggle[aria-pressed="true"] {background:#f3dfb8;color:#704620;border-color:#bc955b}
 
 #acousticGuide[open]{position:fixed;inset:auto 12px 12px auto;margin:0;z-index:1001}
+
+/* Keep transport and musical parameter selectors together during performance. */
+.performance-console > .unified-input-toolbar {
+  position:sticky;
+  top:0;
+  background:#f6ead7;
+}
+.unified-input-toolbar > #mainSoundControls {
+  flex:0 0 100%;
+  min-width:0;
+  width:100%;
+  margin:0!important;
+}
+.unified-input-toolbar > #mainSoundControls .piko-main-control-tabs button {
+  min-height:32px;
+}
+/* Expanded settings remain scrollable without pushing selectors off screen. */
+.unified-input-toolbar > .orchestra-timeline[open] {
+  max-height:40vh;
+  overflow:auto;
+}
