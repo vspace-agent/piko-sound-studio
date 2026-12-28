@@ -5,7 +5,7 @@
 <script src="guest-access.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Electronic Sound Lab · Piko Sound Studio</title>
-<link rel="stylesheet" href="electronic-lab.css?v=iphone-performance-1">
+<link rel="stylesheet" href="electronic-lab.css?v=compact-keyboard-2">
 <script src="electronic-acoustic-v33.js?v=natural-polyphony-v5-cloud" defer></script>
 <script src="electronic-repertoire-v33.js?v=integrated-v33" defer></script>
 <script src="sound-envelope.js?v=721875e9dc32" defer></script>
@@ -13,7 +13,7 @@
 <script src="electronic-midi.js?v=689bd780aebf" defer></script>
 <script src="electronic-performance.js?v=main-speed-pad-gestures-v1" defer></script>
 <script src="electronic-klee-groups.js?v=color-only-painted-dots-v1" defer></script>
-<script src="electronic-acoustic-keyboard.js?v=1" defer></script>
+<script src="electronic-acoustic-keyboard.js?v=universal-2" defer></script>
 <script src="electronic-lab.js?v=acoustic-keyboard-1" defer></script>
 <link rel="stylesheet" href="piko-compact-nav.css?v=compact-studio-ui-v1">
 <script>if(new URLSearchParams(location.search).has("design"))document.documentElement.classList.add("design-embedded-root");</script>
@@ -42,6 +42,7 @@
 </details>
 
 <section class="panel choose performance-console">
+  <div class="performance-toolbar unified-input-toolbar">
   <details class="orchestra-timeline" id="orchestraTimeline">
     <summary>Recording, MIDI &amp; experiment settings</summary>
     <div class="recording-preferences">
@@ -105,21 +106,15 @@
 </section>
     <p id="performanceStatus" role="status" aria-live="polite">Timeline ready. Double tap pads to play.</p>
   </details>
-  <div class="performance-toolbar">
     <div class="performance-status">
       <span class="light" id="liveLight"></span>
       <span id="liveStatus" role="status">Stopped</span>
       <span id="recordStatus" role="status">Ready to record</span>
       <button type="button" class="play stop-all-control" id="liveStart" aria-pressed="false">■ Stop All</button>
       <button id="touchLaunch" type="button" class="piko-editor-reopen" aria-expanded="false" aria-controls="touchPanel" aria-label="Open selected instrument editor">♫ Editor</button>
+      <button id="acousticKeyboardToggle" type="button" aria-pressed="false">Keyboard</button>
+      <span id="acousticKeyboardStatus" role="status" aria-live="polite" title="A W S E D F T G Y H U J K O L P · Z/X octave">Keyboard off</span>
     </div>
-    
-    
-  </div>
-  
-  <div class="performance-toolbar">
-    <button id="acousticKeyboardToggle" type="button" aria-pressed="false">MIDI Keyboard</button>
-    <span id="acousticKeyboardStatus" role="status" aria-live="polite">Keyboard off · green-blue instruments</span>
   </div>
   <div class="instrument-grid chromatic-grid" id="instrumentGrid" role="group" aria-label="Thirty-six playable sound pads arranged in three synthesis families"></div>
   <p class="mode-explanation" id="modeExplanation"></p>

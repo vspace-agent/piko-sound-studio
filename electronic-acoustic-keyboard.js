@@ -8,31 +8,76 @@
       const allowed=new Set(["organ","harp","balalaika","bamboo","piano","guitar",
         "violin","cello","guzheng","erhu","bowl","kalimba"]);
       let access=null, enabled=false, session=null, mode=null, generation=0;
-      let busy=false;
+      let busy=false, octave=4, activation=0;
+      const computerPort={id:"piko-computer-keyboard"};
+      const computerHeld=new Map();
+      const keyMap=new Map([
+        ["KeyA",0],["KeyW",1],["KeyS",2],["KeyE",3],
+        ["KeyD",4],["KeyF",5],["KeyT",6],["KeyG",7],
+        ["KeyY",8],["KeyH",9],["KeyU",10],["KeyJ",11],
+        ["KeyK",12],["KeyO",13],["KeyL",14],["KeyP",15]
+      ]);
+      const keyboardHint="A W S E D F T G Y H U J K O L P · Z/X octave";
+      button.title=keyboardHint;
+      function reportReady(){
+        report("C"+octave+" · "+inputs.size+" MIDI · "+
+          (allowed.has(adapter.selected())?adapter.selected():"select instrument"));
+      }
+      function editable(event){
+        return event.composedPath().some(node=>node instanceof HTMLElement&&
+          (node.isContentEditable||node.matches("input,textarea,select,[role=textbox]")));
+      }
+      function computerDown(event){
+        if(!enabled||!allowed.has(adapter.selected())||event.defaultPrevented||
+           event.metaKey||event.ctrlKey||event.altKey||event.isComposing||editable(event))return;
+        if(event.code==="KeyZ"||event.code==="KeyX"){
+          event.preventDefault();
+          if(!event.repeat){
+            octave=Math.max(1,Math.min(7,octave+(event.code==="KeyX"?1:-1)));
+            reportReady();
+          }
+          return;
+        }
+        if(!keyMap.has(event.code))return;
+        event.preventDefault();
+        if(event.repeat||computerHeld.has(event.code))return;
+        const note=12*(octave+1)+keyMap.get(event.code);
+        computerHeld.set(event.code,note);
+        receive(computerPort,{data:[144,note,100]});
+      }
+      function computerUp(event){
+        if(!computerHeld.has(event.code))return;
+        const note=computerHeld.get(event.code);
+        computerHeld.delete(event.code);
+        event.preventDefault();
+        receive(computerPort,{data:[128,note,0]});
+      }
+      window.addEventListener("keydown",computerDown);
+      window.addEventListener("keyup",computerUp);
       const inputs=new Map(), held=new Map();
       const report=text=>{status.textContent=text;};
       function release(){
         generation++;
         held.clear();
+        computerHeld.clear();
         if(session){adapter.dispose(session);session=null;}
         mode=null;
         adapter.refresh();
       }
       function selectionChanged(){
         release();
-        if(enabled)report(allowed.has(adapter.selected())
-          ?"Ready · "+adapter.selected()
-          :"Select a green-blue instrument");
+        if(enabled)reportReady();
       }
       function disconnect(){
         enabled=false;
+        activation++;
         for(const [port,handler] of inputs)port.removeEventListener("midimessage",handler);
         inputs.clear();
         access?.removeEventListener("statechange",syncInputs);
         access=null;
         release();
         button.setAttribute("aria-pressed","false");
-        button.textContent="MIDI Keyboard";
+        button.textContent="Keyboard";
         report("Keyboard off");
       }
       async function receive(port,event){
@@ -78,28 +123,30 @@
           inputs.set(port,handler);
           port.addEventListener("midimessage",handler);
         }
-        report(inputs.size
-          ?inputs.size+" MIDI input(s) · "+(allowed.has(adapter.selected())?adapter.selected():"select green-blue instrument")
-          :"Connect a MIDI keyboard");
+        reportReady();
       }
       button.addEventListener("click",async()=>{
         if(enabled){disconnect();return;}
         if(busy)return;
-        if(!navigator.requestMIDIAccess){report("Web MIDI unavailable in this browser");return;}
         busy=true;
         button.disabled=true;
-        const epoch=generation;
+        const epoch=++activation;
         try{
-          const audio=adapter.audio();
-          const permission=navigator.requestMIDIAccess({sysex:false});
-          const [,result]=await Promise.all([audio,permission]);
-          if(epoch!==generation)return;
-          access=result;
+          await adapter.audio();
+          if(epoch!==activation)return;
           enabled=true;
-          access.addEventListener("statechange",syncInputs);
           button.setAttribute("aria-pressed","true");
-          button.textContent="MIDI Keyboard On";
-          syncInputs();
+          button.textContent="Keyboard On";
+          reportReady();
+          // Hardware MIDI permission is optional and never blocks typing keys.
+          if(navigator.requestMIDIAccess){
+            navigator.requestMIDIAccess({sysex:false}).then(result=>{
+              if(!enabled||epoch!==activation)return;
+              access=result;
+              access.addEventListener("statechange",syncInputs);
+              syncInputs();
+            }).catch(()=>{if(enabled&&epoch===activation)reportReady();});
+          }
         }catch(error){
           disconnect();
           report("MIDI unavailable: "+error.message);

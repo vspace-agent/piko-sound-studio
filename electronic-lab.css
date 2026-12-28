@@ -985,3 +985,28 @@ html.native-performance #touchPanel #touchSurface[data-kind="keys"] .piko-touch-
 html.native-performance #touchPanel #touchSurface[data-kind="keys"] .piko-touch-pad.pressed {
   background:rgba(220,237,255,.55)!important;
 }
+
+/* Compact shared settings, transport and input row. */
+.performance-console .unified-input-toolbar {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:4px 0;margin:0 0 5px;
+}
+.unified-input-toolbar > .orchestra-timeline {
+  flex:0 0 auto;margin:0;padding:0;
+}
+.unified-input-toolbar > .orchestra-timeline[open] {
+  flex:1 0 100%;min-width:0;
+}
+.unified-input-toolbar > .performance-status {
+  flex:1 1 auto;min-width:0;margin:0;
+  justify-content:flex-start;gap:6px;align-items:center;
+}
+.unified-input-toolbar .performance-status button {
+  min-height:30px;padding:4px 8px;font-size:12px;
+}
+.unified-input-toolbar #acousticKeyboardStatus {
+  font-size:11px;white-space:nowrap;
+}
+.unified-input-toolbar #acousticKeyboardToggle[aria-pressed="true"] {
+  background:#dcece3;color:#254e40;border-color:#789d8d;
+}
