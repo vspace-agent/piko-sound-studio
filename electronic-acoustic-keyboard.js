@@ -17,9 +17,41 @@
         ["KeyY",8],["KeyH",9],["KeyU",10],["KeyJ",11],
         ["KeyK",12],["KeyO",13],["KeyL",14],["KeyP",15]
       ]);
-      const keyboardHint="A W S E D F T G Y H U J K O L P · Z/X octave";
+      let layout=null;
+      const label=code=>(layout?.get(code)||code.replace("Key","")).toUpperCase();
+      const noteNames=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+      function refreshGuide(){
+        const grid=document.getElementById("acousticGuideKeys");
+        const title=document.getElementById("acousticGuideTitle");
+        const octaveHint=document.getElementById("acousticGuideOctave");
+        if(!grid||!title||!octaveHint)return;
+        const selected=adapter.selected();
+        const tile=document.querySelector('[data-mode="'+selected+'"]');
+        title.textContent=(allowed.has(selected)?(tile?.getAttribute("aria-label")||selected):"Acoustic instruments")+" · C"+octave;
+        grid.replaceChildren();
+        for(const [code,offset] of keyMap){
+          const note=12*(octave+1)+offset;
+          const cell=document.createElement("span");
+          cell.className="acoustic-guide-key"+(noteNames[note%12].includes("♯")?" sharp":"");
+          const key=document.createElement("kbd");
+          key.textContent=label(code);
+          const pitch=document.createElement("span");
+          pitch.textContent=noteNames[note%12]+(Math.floor(note/12)-1);
+          cell.append(key,pitch);
+          grid.append(cell);
+        }
+        octaveHint.textContent=label("KeyZ")+" / "+label("KeyX")+" · octave down / up";
+        button.title=[...keyMap.keys()].map(label).join(" ")+" · "+octaveHint.textContent;
+      }
+      if(navigator.keyboard?.getLayoutMap){
+        navigator.keyboard.getLayoutMap().then(result=>{
+          layout=result;refreshGuide();
+        }).catch(()=>{});
+      }
+      const keyboardHint="Physical piano keys · open Key Guide for notes";
       button.title=keyboardHint;
       function reportReady(){
+        refreshGuide();
         report("C"+octave+" · "+inputs.size+" MIDI · "+
           (allowed.has(adapter.selected())?adapter.selected():"select instrument"));
       }
@@ -65,6 +97,7 @@
         adapter.refresh();
       }
       function selectionChanged(){
+        refreshGuide();
         release();
         if(enabled)reportReady();
       }
@@ -161,7 +194,7 @@
         if(document.hidden)release();
       });
       return Object.freeze({
-        stop:release, selectionChanged,
+        stop:release, selectionChanged, refreshGuide,
         active:()=>Boolean(session),
         accepts:modeId=>enabled&&allowed.has(modeId),
         update(modeId,params){
