@@ -18,6 +18,7 @@
   const controlIds = ["pitch","character","motion","space","tempo","volume","speed"];
   const defaults = {pitch:110,character:55,motion:50,space:25,tempo:108,volume:100,speed:100};
   const channelSettings=new Map(synth.modes.map(mode=>[mode.id,{...defaults}]));
+  let acousticKeyboard=null;
   const PAD_DOUBLE_MS=330;
   let pendingPadTap=null;
   let mainInput=null,mainValue=null,mainTitle=null;
@@ -923,15 +924,16 @@
   function syncTransport() {
     const stop=el("liveStart");
     const count=(live?.channels.size||0)+melodyLoops.size;
+    const keyboardActive=Boolean(acousticKeyboard?.active());
     const capturing=Boolean(recording&&!recording.stopped);
     stop.textContent="■ Stop All";
     stop.setAttribute("aria-label","Stop all playing instruments");
-    stop.disabled=transportBusy||preparingRecording||(!count&&!touchSession);
-    el("liveLight").classList.toggle("on",count>0);
+    stop.disabled=transportBusy||preparingRecording||(!count&&!touchSession&&!acousticKeyboard?.active());
+    el("liveLight").classList.toggle("on",count>0||keyboardActive);
     const audioState=live?.ctx.state;
     el("liveStatus").textContent=count&&audioState!=="running"
       ?count+" sound"+(count===1?"":"s")+" selected · audio "+audioState+" · tap a pad to resume"
-      :count?count+" sound"+(count===1?"":"s")+" playing":"Stopped";
+      :count?count+" sound"+(count===1?"":"s")+" playing":keyboardActive?"MIDI keyboard active":"Stopped";
     updateTouchKeep();
     for(const pad of document.querySelectorAll(".instrument")){
       const playing=Boolean(live?.channels.has(pad.dataset.mode)||melodyLoops.has(pad.dataset.mode));
@@ -1102,6 +1104,7 @@
     }else queueChannelStart(tap.mode);
   }
   async function stopLive() {
+    acousticKeyboard?.stop();
     if(replay) {
       clearInterval(replay.timer);
       replay=null;
@@ -1177,6 +1180,7 @@
     if(selected===mode.id) return;
     disposeTouchSession();
     selected=mode.id;
+    acousticKeyboard?.selectionChanged();
     hideTileEditor();
     placeControlsInColorPanel();
     showMode();
@@ -1241,6 +1245,14 @@
     for(const type of ["pointerup","pointercancel","lostpointercapture"]){
       button.addEventListener(type,event=>{
         if(event.pointerId!==pointer)return;
+        if(type==="pointerup"&&!moved&&acousticKeyboard?.accepts(mode.id)){
+          if(pendingPadTap){
+            clearTimeout(pendingPadTap.timer);
+            pendingPadTap=null;
+          }
+          pointer=null;
+          return;
+        }
         if(type==="pointerup"&&!moved){
           const playing=Boolean(live?.channels.has(mode.id)||melodyLoops.has(mode.id));
           const now=performance.now();
@@ -1273,6 +1285,7 @@
     button.addEventListener("click",event=>{
       if(event.detail===0){
         selectPad(mode);
+        if(acousticKeyboard?.accepts(mode.id))return;
         if(live?.channels.has(mode.id)||melodyLoops.has(mode.id))showTileEditor();
         else queueChannelStart(mode.id);
       }
@@ -1353,6 +1366,7 @@
       host?.selection(selected,values());
       if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
       if(touchSession&&touchMode===selected)synth.change(touchSession,values());
+      acousticKeyboard?.update(selected,values());
       if(melodyLoops.has(selected))synth.change(melodyLoops.get(selected).session,values());
     });
   }
@@ -1367,6 +1381,7 @@
     host?.selection(selected,values());
     if(live?.channels.has(selected)) synth.change(live.channels.get(selected),values());
     if(touchSession&&touchMode===selected)synth.change(touchSession,values());
+    acousticKeyboard?.update(selected,values());
     if(melodyLoops.has(selected))synth.change(melodyLoops.get(selected).session,values());
   });
   async function toggleTransport(action,onError) {
@@ -1555,6 +1570,16 @@
       }
     };
   }
+  acousticKeyboard=window.PikoAcousticKeyboard?.install({
+    selected:()=>selected,
+    audio:ensureAudio,
+    create:createTouchVoiceSession,
+    on:synth.touchOn,
+    off:synth.touchOff,
+    dispose:synth.dispose,
+    change:synth.change,
+    refresh:syncTransport
+  })||null;
   installTouchWindow();
   restoreSelectedControls();
   updateLabels();
